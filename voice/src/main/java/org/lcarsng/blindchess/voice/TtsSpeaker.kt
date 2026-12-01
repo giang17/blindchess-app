@@ -3,6 +3,7 @@ package org.lcarsng.blindchess.voice
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.CancellableContinuation
@@ -24,8 +25,9 @@ import kotlin.coroutines.resumeWithException
  * knows the text has been spoken without tracking any state. Cancelling stops the output.
  *
  * @param volume 0..1, relative to the media volume of the device
- * @param speechRate 1.0 is the normal rate of the voice; null leaves the rate the user has set
- *   for speech output in the system settings
+ * @param speechRate 1.0 is the normal rate of the voice; null follows the rate the user has set
+ *   for speech output in the system settings, slowed down for languages whose voice speaks
+ *   faster (see [tempo])
  * @param trace write timing lines to logcat (tag [VOICE_TAG])
  */
 class TtsSpeaker(
@@ -41,6 +43,11 @@ class TtsSpeaker(
     private val ids = AtomicInteger()
     private val created = SystemClock.elapsedRealtime()
     private val ready = CompletableDeferred<TextToSpeech>()
+
+    /** Speech rate of the system settings, 1.0 = normal. An own rate replaces it, so it is read here. */
+    @Suppress("DEPRECATION")
+    private val systemRate: Float =
+        Settings.Secure.getInt(context.contentResolver, Settings.Secure.TTS_DEFAULT_RATE, 100) / 100f
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext, ::onInit)
 
     private fun onInit(status: Int) {
@@ -54,7 +61,9 @@ class TtsSpeaker(
             ready.completeExceptionally(VoiceException("no voice for ${language.tag} ($available)"))
             return
         }
-        if (speechRate != null) tts.setSpeechRate(speechRate)
+        val rate = speechRate ?: (systemRate * tempo(language)).takeIf { tempo(language) != 1f }
+        if (rate != null) tts.setSpeechRate(rate)
+        if (trace) trace("tts_rate", JSONObject().put("system", systemRate.toDouble()).put("set", rate?.toDouble() ?: JSONObject.NULL))
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String) {
                 if (trace) trace("tts_start", JSONObject().put("id", utteranceId).put("at", SystemClock.elapsedRealtime()))
@@ -99,6 +108,18 @@ class TtsSpeaker(
             if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, id) != TextToSpeech.SUCCESS) {
                 failed(id, "engine refused")
             }
+        }
+    }
+
+    private companion object {
+        /**
+         * Factor on the system rate per language, so the languages sound equally fast. Measured
+         * 01.12.2026 on a watch: at the same rate the English voice needs 26 to 31 % less time
+         * than the German one for the texts of the quiz.
+         */
+        fun tempo(language: Language): Float = when (language) {
+            Language.GERMAN -> 1f
+            Language.ENGLISH -> 0.75f
         }
     }
 

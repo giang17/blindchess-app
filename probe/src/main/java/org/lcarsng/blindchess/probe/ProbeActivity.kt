@@ -77,6 +77,9 @@ class ProbeActivity : Activity() {
         super.onCreate(savedInstanceState)
         // A watch that falls asleep drops Wi-Fi and with it adb: stay awake while measuring.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Started on a sleeping watch, a run stalls (measured 01.12.2026: a 0.7 s pause took 22 s,
+        // the first utterance 91 s): turn the screen on.
+        setTurnScreenOn(true)
         out = TextView(this).apply { textSize = 11f; setPadding(24, 48, 24, 48) }
         setContentView(ScrollView(this).apply { addView(out) })
         holdWifi()
