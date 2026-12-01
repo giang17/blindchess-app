@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -22,6 +26,7 @@ import android.widget.TextView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,6 +54,8 @@ import kotlin.time.Duration.Companion.seconds
  *   (phase 2). Extras: `lang` (de-DE), `rounds` (1), `squares` per round (3), `timeout` in
  *   seconds to the first sound (8), `volume` 0..1 (1; 0 runs without sound), `warmup` (true),
  *   `offline` (true, prefer offline recognition).
+ * - `say`: speaks the texts of the extra `texts` (separated by `|`) one after the other, to
+ *   compare wordings by ear. Extras: `lang` (de-DE), `gap` in milliseconds between texts (700).
  *   The engines write their timing with the tag BlindChessVoice.
  *
  * Every measurement is one JSON line in logcat, tag [TAG], and on screen.
@@ -60,6 +67,7 @@ class ProbeActivity : Activity() {
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
     private val scope = MainScope()
+    private var wifi: ConnectivityManager.NetworkCallback? = null
     private var speaker: TtsSpeaker? = null
     private var listener: AndroidListener? = null
 
@@ -69,14 +77,41 @@ class ProbeActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         out = TextView(this).apply { textSize = 11f; setPadding(24, 48, 24, 48) }
         setContentView(ScrollView(this).apply { addView(out) })
+        holdWifi()
         when (intent.getStringExtra("mode") ?: "info") {
             "listen" -> startListenMode()
             "session" -> startSessionMode()
+            "say" -> startSayMode()
             else -> startInfoMode()
         }
     }
 
+    /**
+     * Asks for Wi-Fi as long as the activity lives. A watch switches Wi-Fi off while Bluetooth
+     * to the phone will do, and adb over Wi-Fi goes with it (measured 01.12.2026: about a
+     * minute after this activity covered the Wi-Fi settings).
+     */
+    private fun holdWifi() {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                main.post { emit("wifi", JSONObject().put("held", true)) }
+            }
+
+            override fun onLost(network: Network) {
+                main.post { emit("wifi", JSONObject().put("held", false)) }
+            }
+        }
+        try {
+            val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+            getSystemService(ConnectivityManager::class.java).requestNetwork(request, callback)
+            wifi = callback
+        } catch (e: Exception) {
+            emit("wifi", JSONObject().put("error", e.toString()))
+        }
+    }
+
     override fun onDestroy() {
+        wifi?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         scope.cancel()
         listener?.close()
         speaker?.close()
@@ -322,6 +357,31 @@ class ProbeActivity : Activity() {
                 throw e
             } catch (e: Exception) {
                 emit("session_error", JSONObject().put("error", e.toString()))
+            } finally {
+                done()
+            }
+        }
+    }
+
+    // --- Say mode ------------------------------------------------------------------------
+
+    private fun startSayMode() {
+        val language = if ((intent.getStringExtra("lang") ?: "de-DE").startsWith("de")) Language.GERMAN else Language.ENGLISH
+        val texts = intent.getStringExtra("texts").orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }
+        val gap = intent.getIntExtra("gap", 700).toLong()
+        val speaker = TtsSpeaker(this, language, trace = true).also { speaker = it }
+        emit("say_setup", JSONObject().put("lang", language.tag).put("texts", texts.size))
+        scope.launch {
+            try {
+                speaker.warmUp()
+                for (text in texts) {
+                    speaker.speak(text)
+                    delay(gap)   // a pause for the listener, nothing waits on it
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emit("say_error", JSONObject().put("error", e.toString()))
             } finally {
                 done()
             }

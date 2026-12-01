@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Keeps Wi-Fi up on a watch while measuring (adb over Wi-Fi). -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Started with adb only:
          adb shell am start -n org.lcarsng.blindchess/org.lcarsng.blindchess.probe.ProbeActivity (extra mode: info or listen) -->
