@@ -19,3 +19,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 }
+
+dependencies {
+    // Mode "session" plays the quiz with the real engines.
+    implementation(project(":voice"))
+}

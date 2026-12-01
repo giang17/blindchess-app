@@ -25,6 +25,8 @@ dependencyResolutionManagement {
 rootProject.name = "Blind Chess"
 // core: pure Kotlin (no Android) -- board, quiz rules, scoring, speech vocabulary, quiz flow.
 include(":core")
+// voice: Android speech output and recognition behind the interfaces of core.
+include(":voice")
 // app: Wear OS, phone: handheld. Both thin UIs on top of core.
 include(":app")
 include(":phone")

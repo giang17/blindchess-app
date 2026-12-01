@@ -1,6 +1,20 @@
 <resources>
     <string name="app_name">Blindschach</string>
-    <string name="square_color">%1$s ist %2$s</string>
-    <string name="white">weiß</string>
-    <string name="black">schwarz</string>
+    <string name="test_screen_note">Testoberfläche (Phase 2): das Quiz per Sprache.</string>
+    <string name="start">Start</string>
+    <string name="resume">Weiter</string>
+    <string name="pause">Pause</string>
+    <string name="new_game">Neues Spiel</string>
+    <string name="status_round">Runde %1$d von %2$d, Feld %3$d von %4$d</string>
+    <string name="status_score">Punkte %1$d · Fehler %2$d von %3$d · übersprungen %4$d</string>
+    <string name="status_last">%1$s: %2$s</string>
+    <string name="status_finished">Beendet: %1$d Punkte (Zeitbonus %2$d)</string>
+    <string name="status_highscore">Highscore: %1$d</string>
+    <string name="outcome_correct">richtig</string>
+    <string name="outcome_wrong">falsch</string>
+    <string name="outcome_not_understood">nicht verstanden</string>
+    <string name="outcome_no_answer">keine Antwort</string>
+    <string name="outcome_skipped">übersprungen</string>
+    <string name="microphone_needed">Das Quiz braucht das Mikrofon, um die Antworten zu hören.</string>
+    <string name="voice_error">Sprache ist nicht verfügbar: %1$s</string>
 </resources>

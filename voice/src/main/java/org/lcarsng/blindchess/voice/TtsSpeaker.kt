@@ -1,0 +1,107 @@
+package org.lcarsng.blindchess.voice
+
+import android.content.Context
+import android.os.Bundle
+import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.json.JSONObject
+import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.core.speech.Speaker
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * [Speaker] on Android's TextToSpeech.
+ *
+ * [speak] suspends until the engine reports the end of the utterance (`onDone`), so the caller
+ * knows the text has been spoken without tracking any state. Cancelling stops the output.
+ *
+ * @param volume 0..1, relative to the media volume of the device
+ * @param trace write timing lines to logcat (tag [VOICE_TAG])
+ */
+class TtsSpeaker(
+    context: Context,
+    private val language: Language,
+    private val volume: Float = 1f,
+    private val trace: Boolean = false,
+) : Speaker, AutoCloseable {
+
+    /** One waiting caller per utterance id. */
+    private val waiting = ConcurrentHashMap<String, CancellableContinuation<Unit>>()
+    private val ids = AtomicInteger()
+    private val created = SystemClock.elapsedRealtime()
+    private val ready = CompletableDeferred<TextToSpeech>()
+    private val tts: TextToSpeech = TextToSpeech(context.applicationContext, ::onInit)
+
+    private fun onInit(status: Int) {
+        if (trace) trace("tts_init", JSONObject().put("status", status).put("ms", SystemClock.elapsedRealtime() - created))
+        if (status != TextToSpeech.SUCCESS) {
+            ready.completeExceptionally(VoiceException("text-to-speech engine failed to start ($status)"))
+            return
+        }
+        val available = tts.setLanguage(Locale.forLanguageTag(language.tag))
+        if (available < TextToSpeech.LANG_AVAILABLE) {
+            ready.completeExceptionally(VoiceException("no voice for ${language.tag} ($available)"))
+            return
+        }
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String) {
+                if (trace) trace("tts_start", JSONObject().put("id", utteranceId).put("at", SystemClock.elapsedRealtime()))
+            }
+
+            override fun onDone(utteranceId: String) {
+                if (trace) trace("tts_done", JSONObject().put("id", utteranceId).put("at", SystemClock.elapsedRealtime()))
+                waiting.remove(utteranceId)?.resume(Unit)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String) = failed(utteranceId, "error")
+
+            override fun onError(utteranceId: String, errorCode: Int) = failed(utteranceId, "error $errorCode")
+
+            // Our own stop() removes the caller first; this is a stop from outside.
+            override fun onStop(utteranceId: String, interrupted: Boolean) = failed(utteranceId, "stopped")
+        })
+        ready.complete(tts)
+    }
+
+    private fun failed(utteranceId: String, why: String) {
+        waiting.remove(utteranceId)?.resumeWithException(VoiceException("speech output failed: $why"))
+    }
+
+    /**
+     * Starts the engine and loads the voice by speaking a short text without sound. Call when
+     * the quiz opens: measured 01.12.2026, the first utterance is late by up to 3.7 s on the watch.
+     */
+    suspend fun warmUp() = utter("a", 0f)
+
+    override suspend fun speak(text: String) = utter(text, volume)
+
+    private suspend fun utter(text: String, volume: Float) {
+        val tts = ready.await()
+        val id = "u${ids.incrementAndGet()}"
+        if (trace) trace("tts_speak", JSONObject().put("id", id).put("at", SystemClock.elapsedRealtime()).put("text", text))
+        suspendCancellableCoroutine { caller ->
+            waiting[id] = caller
+            caller.invokeOnCancellation { if (waiting.remove(id) != null) tts.stop() }
+            val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, id) != TextToSpeech.SUCCESS) {
+                failed(id, "engine refused")
+            }
+        }
+    }
+
+    /** Stops the output and releases the engine. */
+    override fun close() {
+        tts.stop()
+        tts.shutdown()
+        waiting.keys.toList().forEach { failed(it, "closed") }
+    }
+}

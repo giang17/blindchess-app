@@ -22,8 +22,8 @@ sealed interface Heard {
      * @property candidates hypotheses in the order of the recognizer; may be empty when the
      *   recognizer noticed speech but matched nothing
      * @property speechStartMillis [org.lcarsng.blindchess.core.Clock] time of the first sound
-     *   (Android: `onBeginningOfSpeech`); null if the engine did not report it, then the time
-     *   of the result is used instead
+     *   of the answer (Android: from the sound level, see [SoundLevels]); null if unknown, then
+     *   the time of the result is used instead
      */
     data class Speech(val candidates: List<Candidate>, val speechStartMillis: Long?) : Heard
 

@@ -18,9 +18,23 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import org.lcarsng.blindchess.core.HighscoreStore
+import org.lcarsng.blindchess.core.quiz.PositionQuiz
+import org.lcarsng.blindchess.core.quiz.QuizRules
+import org.lcarsng.blindchess.core.quiz.QuizSession
+import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.core.speech.Vocabulary
+import org.lcarsng.blindchess.voice.AndroidListener
+import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
+import org.lcarsng.blindchess.voice.TtsSpeaker
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Measures what the device offers for speech output and recognition (phase 0).
@@ -30,6 +44,11 @@ import java.util.Locale
  *   audio outputs, recognizer availability and on-device language support. Speaks aloud.
  * - `listen`: the quiz flow for real: speak a question, then listen; `rounds` times. Extras:
  *   `lang` (de-DE), `ondevice` (true), `offline` (true, EXTRA_PREFER_OFFLINE), `rounds` (5). Needs RECORD_AUDIO (pm grant).
+ * - `session`: the real thing: a QuizSession of core with the engines of the module voice
+ *   (phase 2). Extras: `lang` (de-DE), `rounds` (1), `squares` per round (3), `timeout` in
+ *   seconds to the first sound (8), `volume` 0..1 (1; 0 runs without sound), `warmup` (true),
+ *   `offline` (true, prefer offline recognition).
+ *   The engines write their timing with the tag BlindChessVoice.
  *
  * Every measurement is one JSON line in logcat, tag [TAG], and on screen.
  */
@@ -39,6 +58,9 @@ class ProbeActivity : Activity() {
     private lateinit var out: TextView
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
+    private val scope = MainScope()
+    private var speaker: TtsSpeaker? = null
+    private var listener: AndroidListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,11 +68,15 @@ class ProbeActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(out) })
         when (intent.getStringExtra("mode") ?: "info") {
             "listen" -> startListenMode()
+            "session" -> startSessionMode()
             else -> startInfoMode()
         }
     }
 
     override fun onDestroy() {
+        scope.cancel()
+        listener?.close()
+        speaker?.close()
         recognizer?.destroy()
         tts?.shutdown()
         super.onDestroy()
@@ -241,6 +267,62 @@ class ProbeActivity : Activity() {
                 if (lang.startsWith("de")) arrayListOf("weiß", "schwarz", "wiederholen", "überspringen")
                 else arrayListOf("white", "black", "repeat", "skip"))
         r.startListening(request)
+    }
+
+    // --- Session mode (phase 2) -----------------------------------------------------------
+
+    private fun startSessionMode() {
+        val language = if ((intent.getStringExtra("lang") ?: "de-DE").startsWith("de")) Language.GERMAN else Language.ENGLISH
+        val rules = QuizRules(rounds = intent.getIntExtra("rounds", 1), squaresPerRound = intent.getIntExtra("squares", 3))
+        val timeout = intent.getIntExtra("timeout", 8)
+        val volume = intent.getFloatExtra("volume", 1f)
+        val warmup = intent.getBooleanExtra("warmup", true)
+        emit("session_setup", JSONObject().put("lang", language.tag).put("rounds", rules.rounds)
+            .put("squares", rules.squaresPerRound).put("timeout", timeout).put("volume", volume.toDouble()).put("warmup", warmup))
+
+        val speaker = TtsSpeaker(this, language, volume, trace = true).also { speaker = it }
+        val listener = AndroidListener(
+            this, ElapsedRealtimeClock, preferOffline = intent.getBooleanExtra("offline", true), trace = true,
+        ).also { listener = it }
+        val highscores = object : HighscoreStore {
+            var stored = 0
+            override suspend fun best() = stored
+            override suspend fun save(score: Int) { stored = score }
+        }
+        val session = QuizSession(
+            PositionQuiz.start(rules), speaker, listener, ElapsedRealtimeClock, highscores,
+            Vocabulary.of(language), listenTimeout = timeout.seconds,
+        )
+        scope.launch {
+            session.state.collect { quiz ->
+                val v = quiz.lastVerdict ?: return@collect
+                emit("session_verdict", JSONObject().put("square", v.square.toString()).put("outcome", v.outcome.name)
+                    .put("responseMs", v.responseTime?.inWholeMilliseconds ?: JSONObject.NULL)
+                    .put("attemptsLeft", v.attemptsLeft).put("skipReason", v.skipReason?.name ?: JSONObject.NULL)
+                    .put("points", quiz.points).put("at", now()))
+            }
+        }
+        scope.launch {
+            try {
+                if (warmup) {
+                    val t0 = now()
+                    speaker.warmUp()
+                    emit("session_warmup", JSONObject().put("ms", now() - t0))
+                }
+                val t0 = now()
+                val result = session.run()
+                emit("session_done", JSONObject().put("ms", now() - t0).put("score", result.quiz.score)
+                    .put("correct", result.quiz.correct).put("mistakes", result.quiz.mistakes)
+                    .put("skipped", result.quiz.skipped).put("bonus", result.quiz.timeBonus)
+                    .put("avgMs", result.quiz.averageAnswerTime?.inWholeMilliseconds ?: JSONObject.NULL))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emit("session_error", JSONObject().put("error", e.toString()))
+            } finally {
+                done()
+            }
+        }
     }
 
     private fun done() = emit("done", JSONObject())
