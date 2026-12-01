@@ -28,3 +28,5 @@ include(":core")
 // app: Wear OS, phone: handheld. Both thin UIs on top of core.
 include(":app")
 include(":phone")
+// probe: measuring tool for speech engines on watch and phone (debug builds only).
+include(":probe")

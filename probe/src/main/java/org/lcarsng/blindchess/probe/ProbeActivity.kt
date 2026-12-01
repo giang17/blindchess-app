@@ -1,0 +1,264 @@
+package org.lcarsng.blindchess.probe
+
+import android.app.Activity
+import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.util.Log
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+/**
+ * Measures what the device offers for speech output and recognition (phase 0).
+ *
+ * Modes (extra `mode`):
+ * - `info`: TTS init time, engines, voices per language, speaking latency and duration,
+ *   audio outputs, recognizer availability and on-device language support. Speaks aloud.
+ * - `listen`: the quiz flow for real: speak a question, then listen; `rounds` times. Extras:
+ *   `lang` (de-DE), `ondevice` (true), `offline` (true, EXTRA_PREFER_OFFLINE), `rounds` (5). Needs RECORD_AUDIO (pm grant).
+ *
+ * Every measurement is one JSON line in logcat, tag [TAG], and on screen.
+ */
+class ProbeActivity : Activity() {
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var out: TextView
+    private var tts: TextToSpeech? = null
+    private var recognizer: SpeechRecognizer? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        out = TextView(this).apply { textSize = 11f; setPadding(24, 48, 24, 48) }
+        setContentView(ScrollView(this).apply { addView(out) })
+        when (intent.getStringExtra("mode") ?: "info") {
+            "listen" -> startListenMode()
+            else -> startInfoMode()
+        }
+    }
+
+    override fun onDestroy() {
+        recognizer?.destroy()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+
+    private fun emit(kind: String, data: JSONObject) {
+        data.put("kind", kind)
+        val line = data.toString()
+        Log.i(TAG, line)
+        out.append(line + "\n\n")
+    }
+
+    private fun now() = SystemClock.elapsedRealtime()
+
+    // --- TTS ------------------------------------------------------------------------------
+
+    /** Creates the TTS engine and reports init time; [then] runs on success. */
+    private fun initTts(then: (TextToSpeech) -> Unit) {
+        val t0 = now()
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(this) { status ->
+            main.post {
+                emit("tts_init", JSONObject().put("ok", status == TextToSpeech.SUCCESS).put("ms", now() - t0)
+                    .put("engine", engine?.defaultEngine))
+                if (status == TextToSpeech.SUCCESS) then(engine!!) else done()
+            }
+        }
+        tts = engine
+    }
+
+    private fun describeTts(t: TextToSpeech) {
+        emit("tts_engines", JSONObject().put("engines", JSONArray(t.engines.map { it.name }))
+            .put("defaultVoice", t.defaultVoice?.name))
+        for (tag in LANGS) {
+            val locale = Locale.forLanguageTag(tag)
+            val voices = t.voices.orEmpty().filter { it.locale.language == locale.language }
+            emit("tts_lang", JSONObject()
+                .put("lang", tag)
+                .put("available", t.isLanguageAvailable(locale))   // >= 0: available, -1 missing data, -2 not supported
+                .put("voices", voices.size)
+                .put("local", voices.count { !it.isNetworkConnectionRequired && "notInstalled" !in it.features })
+                .put("notInstalled", voices.count { "notInstalled" in it.features }))
+        }
+    }
+
+    /** Speaks [text] in [tag]; reports time to onStart and onStart..onDone. */
+    private fun speakTimed(t: TextToSpeech, tag: String, text: String, then: () -> Unit) {
+        t.language = Locale.forLanguageTag(tag)
+        val id = "u" + now()
+        val t0 = now()
+        var start = 0L
+        t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String) { start = now() }
+            override fun onDone(utteranceId: String) {
+                val end = now()
+                main.post {
+                    emit("tts_speak", JSONObject().put("lang", tag).put("text", text)
+                        .put("toStartMs", start - t0).put("durationMs", end - start))
+                    then()
+                }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String) {
+                main.post { emit("tts_speak", JSONObject().put("lang", tag).put("error", true)); then() }
+            }
+        })
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+    }
+
+    // --- Info mode ------------------------------------------------------------------------
+
+    private fun startInfoMode() {
+        val am = getSystemService(AudioManager::class.java)
+        emit("audio", JSONObject()
+            .put("outputs", JSONArray(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { typeName(it.type) }))
+            .put("inputs", JSONArray(am.getDevices(AudioManager.GET_DEVICES_INPUTS).map { typeName(it.type) }))
+            .put("musicVolume", am.getStreamVolume(AudioManager.STREAM_MUSIC))
+            .put("musicMax", am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)))
+        emit("recognizer", JSONObject()
+            .put("available", SpeechRecognizer.isRecognitionAvailable(this))
+            .put("onDeviceAvailable", SpeechRecognizer.isOnDeviceRecognitionAvailable(this)))
+
+        initTts { t ->
+            describeTts(t)
+            speakTimed(t, "de-DE", "Welche Farbe hat das Feld e4?") {
+                speakTimed(t, "en-US", "What colour is the square e4?") {
+                    checkSupport(onDevice = true) { checkSupport(onDevice = false) { done() } }
+                }
+            }
+        }
+    }
+
+    private fun checkSupport(onDevice: Boolean, then: () -> Unit) {
+        val r = try {
+            if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)
+        } catch (e: Exception) {
+            emit("support", JSONObject().put("onDevice", onDevice).put("error", e.toString())); then(); return
+        }
+        val t0 = now()
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        // Measured 01.12.2026 (moto g85, default recognizer): onError(14) first, then onSupportResult
+        // twice. Report every callback, continue only once.
+        var continued = false
+        fun next() { if (!continued) { continued = true; main.postDelayed({ r.destroy(); then() }, 500) } }
+        r.checkRecognitionSupport(intent, mainExecutor, object : RecognitionSupportCallback {
+            override fun onSupportResult(s: RecognitionSupport) {
+                emit("support", JSONObject().put("onDevice", onDevice).put("ms", now() - t0)
+                    .put("installed", JSONArray(s.installedOnDeviceLanguages.filter(::relevant)))
+                    .put("pending", JSONArray(s.pendingOnDeviceLanguages.filter(::relevant)))
+                    .put("supportedOnDevice", JSONArray(s.supportedOnDeviceLanguages.filter(::relevant)))
+                    .put("online", JSONArray(s.onlineLanguages.filter(::relevant)))
+                    .put("supportedOnDeviceTotal", s.supportedOnDeviceLanguages.size))
+                next()
+            }
+            override fun onError(error: Int) {
+                emit("support", JSONObject().put("onDevice", onDevice).put("error", error).put("ms", now() - t0))
+                next()
+            }
+        })
+    }
+
+    private fun relevant(lang: String) = lang.startsWith("de") || lang.startsWith("en")
+
+    // --- Listen mode ----------------------------------------------------------------------
+
+    private fun startListenMode() {
+        val lang = intent.getStringExtra("lang") ?: "de-DE"
+        val onDevice = intent.getBooleanExtra("ondevice", true)
+        val rounds = intent.getIntExtra("rounds", 5)
+        val squares = listOf("e4", "a1", "h1", "d5", "c7", "f2", "b8", "g3")
+        recognizer = try {
+            if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)
+        } catch (e: Exception) {
+            emit("listen_setup", JSONObject().put("error", e.toString())); done(); return
+        }
+        emit("listen_setup", JSONObject().put("lang", lang).put("onDevice", onDevice).put("rounds", rounds))
+        initTts { t ->
+            fun round(i: Int) {
+                if (i >= rounds) { done(); return }
+                val sq = squares[i % squares.size]
+                val q = if (lang.startsWith("de")) "Welche Farbe hat das Feld $sq?" else "What colour is the square $sq?"
+                speakTimed(t, lang, q) { listenOnce(lang, i) { round(i + 1) } }
+            }
+            round(0)
+        }
+    }
+
+    private fun listenOnce(lang: String, round: Int, then: () -> Unit) {
+        val r = recognizer!!
+        val t0 = now()
+        val ev = JSONObject().put("round", round)
+        var endOfSpeech = 0L
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { ev.put("readyMs", now() - t0) }
+            override fun onBeginningOfSpeech() { ev.put("beginMs", now() - t0) }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { endOfSpeech = now(); ev.put("endMs", endOfSpeech - t0) }
+            override fun onPartialResults(partialResults: Bundle?) {
+                val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!p.isNullOrBlank() && !ev.has("firstPartialMs")) ev.put("firstPartialMs", now() - t0).put("firstPartial", p)
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+            override fun onResults(results: Bundle?) {
+                val texts = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                val conf = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+                ev.put("resultMs", now() - t0)
+                    .put("afterEndMs", if (endOfSpeech > 0) now() - endOfSpeech else JSONObject.NULL)
+                    .put("texts", JSONArray(texts))
+                    .put("confidence", if (conf != null) JSONArray(conf.toList()) else JSONObject.NULL)
+                emit("listen", ev); then()
+            }
+            override fun onError(error: Int) {
+                ev.put("errorMs", now() - t0).put("error", error)
+                emit("listen", ev); then()
+            }
+        })
+        val preferOffline = intent.getBooleanExtra("offline", true)
+        ev.put("preferOffline", preferOffline)
+        val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            .putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
+                if (lang.startsWith("de")) arrayListOf("weiß", "schwarz", "wiederholen", "überspringen")
+                else arrayListOf("white", "black", "repeat", "skip"))
+        r.startListening(request)
+    }
+
+    private fun done() = emit("done", JSONObject())
+
+    private fun typeName(type: Int) = when (type) {
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "speaker"
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "earpiece"
+        AudioDeviceInfo.TYPE_BUILTIN_MIC -> "mic"
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "bt_a2dp"
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "bt_sco"
+        AudioDeviceInfo.TYPE_BLE_HEADSET -> "ble_headset"
+        AudioDeviceInfo.TYPE_BLE_SPEAKER -> "ble_speaker"
+        AudioDeviceInfo.TYPE_TELEPHONY -> "telephony"
+        else -> "type$type"
+    }
+
+    companion object {
+        const val TAG = "BlindChessProbe"
+        private val LANGS = listOf("de-DE", "en-US")
+    }
+}

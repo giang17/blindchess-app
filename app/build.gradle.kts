@@ -43,4 +43,6 @@ dependencies {
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
     debugImplementation(libs.ui.tooling)
+    // Measuring tool for TTS and speech recognition (phase 0), debug builds only.
+    debugImplementation(project(":probe"))
 }

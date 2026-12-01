@@ -41,4 +41,6 @@ dependencies {
     implementation(libs.ui.tooling.preview)
     implementation(libs.material3)
     debugImplementation(libs.ui.tooling)
+    // Measuring tool for TTS and speech recognition (phase 0), debug builds only.
+    debugImplementation(project(":probe"))
 }
