@@ -53,9 +53,11 @@ import kotlin.time.Duration.Companion.seconds
  * - `session`: the real thing: a QuizSession of core with the engines of the module voice
  *   (phase 2). Extras: `lang` (de-DE), `rounds` (1), `squares` per round (3), `timeout` in
  *   seconds to the first sound (8), `volume` 0..1 (1; 0 runs without sound), `warmup` (true),
- *   `offline` (true, prefer offline recognition).
+ *   `offline` (true, prefer offline recognition), `rate` (speech rate; 0 = system setting).
  * - `say`: speaks the texts of the extra `texts` (separated by `|`) one after the other, to
- *   compare wordings by ear. Extras: `lang` (de-DE), `gap` in milliseconds between texts (700).
+ *   compare wordings by ear. Extras: `lang` (de-DE), `gap` in milliseconds between texts (700),
+ *   `rates` (e.g. `1.0,1.3`): speaks all texts once per speech rate, each round announced as
+ *   "Tempo 1", "Tempo 2", ...; without it the rate of the system settings is used.
  *   The engines write their timing with the tag BlindChessVoice.
  *
  * Every measurement is one JSON line in logcat, tag [TAG], and on screen.
@@ -318,7 +320,8 @@ class ProbeActivity : Activity() {
         emit("session_setup", JSONObject().put("lang", language.tag).put("rounds", rules.rounds)
             .put("squares", rules.squaresPerRound).put("timeout", timeout).put("volume", volume.toDouble()).put("warmup", warmup))
 
-        val speaker = TtsSpeaker(this, language, volume, trace = true).also { speaker = it }
+        val rate = intent.getFloatExtra("rate", 0f).takeIf { it > 0f }
+        val speaker = TtsSpeaker(this, language, volume, rate, trace = true).also { speaker = it }
         val listener = AndroidListener(
             this, ElapsedRealtimeClock, preferOffline = intent.getBooleanExtra("offline", true), trace = true,
         ).also { listener = it }
@@ -369,14 +372,23 @@ class ProbeActivity : Activity() {
         val language = if ((intent.getStringExtra("lang") ?: "de-DE").startsWith("de")) Language.GERMAN else Language.ENGLISH
         val texts = intent.getStringExtra("texts").orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }
         val gap = intent.getIntExtra("gap", 700).toLong()
-        val speaker = TtsSpeaker(this, language, trace = true).also { speaker = it }
-        emit("say_setup", JSONObject().put("lang", language.tag).put("texts", texts.size))
+        val rates: List<Float?> = intent.getStringExtra("rates")?.split(",")?.mapNotNull { it.trim().toFloatOrNull() }
+            ?.takeIf { it.isNotEmpty() } ?: listOf(null)
+        emit("say_setup", JSONObject().put("lang", language.tag).put("texts", texts.size).put("rates", rates.toString()))
         scope.launch {
             try {
-                speaker.warmUp()
-                for (text in texts) {
-                    speaker.speak(text)
-                    delay(gap)   // a pause for the listener, nothing waits on it
+                rates.forEachIndexed { round, rate ->
+                    speaker?.close()
+                    val speaker = TtsSpeaker(this@ProbeActivity, language, speechRate = rate, trace = true).also { speaker = it }
+                    speaker.warmUp()
+                    if (rates.size > 1) {
+                        speaker.speak("Tempo ${round + 1}.")
+                        delay(gap)
+                    }
+                    for (text in texts) {
+                        speaker.speak(text)
+                        delay(gap)   // a pause for the listener, nothing waits on it
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

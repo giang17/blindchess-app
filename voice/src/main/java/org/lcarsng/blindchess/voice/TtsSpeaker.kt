@@ -24,12 +24,15 @@ import kotlin.coroutines.resumeWithException
  * knows the text has been spoken without tracking any state. Cancelling stops the output.
  *
  * @param volume 0..1, relative to the media volume of the device
+ * @param speechRate 1.0 is the normal rate of the voice; null leaves the rate the user has set
+ *   for speech output in the system settings
  * @param trace write timing lines to logcat (tag [VOICE_TAG])
  */
 class TtsSpeaker(
     context: Context,
     private val language: Language,
     private val volume: Float = 1f,
+    private val speechRate: Float? = null,
     private val trace: Boolean = false,
 ) : Speaker, AutoCloseable {
 
@@ -51,6 +54,7 @@ class TtsSpeaker(
             ready.completeExceptionally(VoiceException("no voice for ${language.tag} ($available)"))
             return
         }
+        if (speechRate != null) tts.setSpeechRate(speechRate)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String) {
                 if (trace) trace("tts_start", JSONObject().put("id", utteranceId).put("at", SystemClock.elapsedRealtime()))
