@@ -35,6 +35,8 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":voice"))
     implementation(libs.core.ktx)
+    // Highscore and settings.
+    implementation(libs.datastore.preferences)
     implementation(libs.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.ui)

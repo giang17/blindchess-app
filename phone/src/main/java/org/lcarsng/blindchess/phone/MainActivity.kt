@@ -4,268 +4,240 @@ import android.Manifest
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.lcarsng.blindchess.core.HighscoreStore
+import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.core.quiz.Outcome
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.QuizSession
-import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.core.quiz.SessionResult
+import org.lcarsng.blindchess.core.quiz.Stage
+import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.phone.ui.LocalQuizColors
 import org.lcarsng.blindchess.phone.ui.Phase
+import org.lcarsng.blindchess.phone.ui.QuizActions
 import org.lcarsng.blindchess.phone.ui.QuizColors
-import org.lcarsng.blindchess.phone.ui.QuizScreenA
-import org.lcarsng.blindchess.phone.ui.QuizScreenB
-import org.lcarsng.blindchess.phone.ui.QuizScreenC
+import org.lcarsng.blindchess.phone.ui.QuizScreen
 import org.lcarsng.blindchess.phone.ui.QuizView
+import org.lcarsng.blindchess.phone.ui.StartActions
+import org.lcarsng.blindchess.phone.ui.StartScreen
+import org.lcarsng.blindchess.phone.ui.StartView
 import org.lcarsng.blindchess.phone.ui.Tone
-import org.lcarsng.blindchess.voice.AndroidListener
-import org.lcarsng.blindchess.voice.AudioFocus
-import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
-import org.lcarsng.blindchess.voice.TtsSpeaker
-import org.lcarsng.blindchess.voice.VoiceException
-import java.util.Locale
 
 /**
- * Test screen of phase 2: plays the position quiz by voice and shows the state. The real phone
- * interface (design, answer buttons, stored highscore, settings) follows in phase 3.
- *
- * The quiz runs as one coroutine. Pause and leaving the app cancel it; the state stays in the
- * session, and "resume" asks the current square again.
+ * The phone app: a start screen (highscore, settings, start) and the quiz screen. The game
+ * itself lives in [Game]; this activity shows it and passes the buttons on.
  */
 class MainActivity : ComponentActivity() {
 
-    private val language =
-        if (Locale.getDefault().language == "de") Language.GERMAN else Language.ENGLISH
-
-    private lateinit var speaker: TtsSpeaker
-    private lateinit var listener: AndroidListener
-    private lateinit var focus: AudioFocus
-    private val highscores = MemoryHighscores()
-
-    private var session by mutableStateOf<QuizSession?>(null)
-    private var playing by mutableStateOf<Job?>(null)
-    private var problem by mutableStateOf<String?>(null)
-    private var highscore by mutableIntStateOf(0)
+    private val game get() = (application as BlindChessApp).game
+    private var settings = Settings()
 
     private val askForMicrophone =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) play() else problem = getString(R.string.microphone_needed)
+            if (!granted) game.problem = getString(R.string.microphone_needed)
+            game.play(settings.languageFor(), listen = granted)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val trace = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        // Design comparisons (debug builds): --es demo ask|wrong --es variant A|B|C shows a layout
-        // with made-up content, without sound.
+        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|start|paused shows a
+        // screen with made-up content, without sound; also while the phone is locked.
         val demo = intent.getStringExtra("demo")
-        if (trace && demo != null) {
-            // Screenshots by adb also work while the phone is locked; nothing gets unlocked.
+        if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            setContent { DemoScreen(demo, intent.getStringExtra("variant") ?: "A") }
+            setContent { Themed { DemoScreen(demo) } }
             return
         }
-        speaker = TtsSpeaker(this, language, trace = trace)
-        listener = AndroidListener(this, ElapsedRealtimeClock, trace = trace)
-        focus = AudioFocus(this, trace = trace)
-        // Load the voice now, so the first question is not late.
         lifecycleScope.launch {
-            try {
-                speaker.warmUp()
-            } catch (e: VoiceException) {
-                problem = getString(R.string.voice_error, e.message)
+            game.settings.settings.collect {
+                settings = it
+                game.warmUp(it.languageFor())
             }
         }
-        setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize()) {
-                    TestScreen(
-                        quiz = session?.state?.collectAsState()?.value,
-                        playing = playing != null,
-                        highscore = highscore,
-                        problem = problem,
-                        onPlay = ::onPlayPressed,
-                        onPause = ::pause,
-                        onNewGame = { session = null },
-                    )
-                }
-            }
-        }
+        setContent { Themed { App() } }
     }
 
     override fun onStop() {
-        pause()
+        game.pause()
         super.onStop()
     }
 
-    override fun onDestroy() {
-        if (::listener.isInitialized) listener.close()
-        if (::speaker.isInitialized) speaker.close()
-        super.onDestroy()
-    }
-
-    private fun onPlayPressed() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            play()
+    private fun play() {
+        val listen = settings.listen
+        if (!listen || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            game.play(settings.languageFor(), listen)
         } else {
             askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
-    private fun play() {
-        if (playing != null) return
-        problem = null
-        val current = session?.takeUnless { it.state.value.isFinished }
-            ?: QuizSession(PositionQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language)
-                .also { session = it }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Lazy, so `playing` is set before the coroutine can end.
-        val job = lifecycleScope.launch(start = CoroutineStart.LAZY) {
-            try {
-                // Music pauses for the game and gets the focus back when it ends or is paused.
-                focus.hold { current.run() }
-                highscore = highscores.best()
-            } catch (e: VoiceException) {
-                problem = getString(R.string.voice_error, e.message)
-            } finally {
-                playing = null
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            }
+    @Composable
+    private fun App() {
+        val session = game.session
+        val highscore by game.highscores.best.collectAsState(0)
+        val chosen by game.settings.settings.collectAsState(Settings())
+
+        // The screen stays on during a game: a sleeping phone would stop it.
+        DisposableEffect(game.playing) {
+            if (game.playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
-        playing = job
-        job.start()
-    }
 
-    private fun pause() {
-        playing?.cancel()
-    }
-}
-
-/** A layout variant with made-up content, for screenshots. */
-@Composable
-private fun DemoScreen(demo: String, variant: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val wrong = demo == "wrong"
-    val view = QuizView(
-        square = "e4", round = 2, rounds = 3,
-        points = if (wrong) 20 else 25, mistakes = if (wrong) 2 else 1, maxMistakes = 3,
-        phase = if (wrong) Phase.FEEDBACK else Phase.LISTENING,
-        message = if (wrong) stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)) else stringResource(R.string.listening),
-        tone = if (wrong) Tone.BAD else Tone.NEUTRAL,
-        marks = listOf(Tone.GOOD, Tone.GOOD, Tone.BAD, Tone.GOOD) + (if (wrong) listOf(Tone.BAD) else listOf(null)) + List(4) { null },
-        listenLeft = if (wrong) 1f else 0.62f,
-    )
-    CompositionLocalProvider(LocalQuizColors provides QuizColors.of(context)) {
-        when (variant) {
-            "B" -> QuizScreenB(view)
-            "C" -> QuizScreenC(view)
-            else -> QuizScreenA(view)
-        }
-    }
-}
-
-/** Highscore for the test screen; phase 3 stores it with DataStore. */
-private class MemoryHighscores : HighscoreStore {
-    private var best = 0
-
-    override suspend fun best() = best
-
-    override suspend fun save(score: Int) {
-        best = score
-    }
-}
-
-@Composable
-private fun TestScreen(
-    quiz: PositionQuiz?,
-    playing: Boolean,
-    highscore: Int,
-    problem: String?,
-    onPlay: () -> Unit,
-    onPause: () -> Unit,
-    onNewGame: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.test_screen_note), style = MaterialTheme.typography.bodySmall)
-
-        if (quiz != null) {
-            val rules = quiz.rules
-            Text(stringResource(R.string.status_round, quiz.round, rules.rounds, quiz.squareInRound, rules.squaresPerRound))
-            Text(
-                quiz.currentSquare?.toString() ?: "–",
-                style = MaterialTheme.typography.displayLarge,
+        if (session != null && game.playing) {
+            val quiz by session.state.collectAsState()
+            val stage by session.stage.collectAsState()
+            QuizScreen(
+                quizView(quiz, stage, chosen.listen),
+                QuizActions(
+                    white = { game.press(Command.WHITE) },
+                    black = { game.press(Command.BLACK) },
+                    repeat = { game.press(Command.REPEAT) },
+                    skip = { game.press(Command.SKIP) },
+                    pause = game::pause,
+                ),
             )
-            Text(stringResource(R.string.status_score, quiz.points, quiz.mistakes, rules.maxMistakes, quiz.skipped))
-            quiz.lastVerdict?.let { verdict ->
-                Text(stringResource(R.string.status_last, verdict.square.toString(), stringResource(label(verdict.outcome))))
-            }
-            if (quiz.isFinished) {
-                Text(
-                    stringResource(R.string.status_finished, quiz.score, quiz.timeBonus),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-        }
-        Text(stringResource(R.string.status_highscore, highscore))
-        problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (playing) {
-                Button(onClick = onPause) { Text(stringResource(R.string.pause)) }
-            } else {
-                val resumable = quiz != null && !quiz.isFinished
-                Button(onClick = onPlay) { Text(stringResource(if (resumable) R.string.resume else R.string.start)) }
-                if (resumable) {
-                    OutlinedButton(onClick = onNewGame) { Text(stringResource(R.string.new_game)) }
-                }
-            }
+        } else {
+            val quiz = session?.state?.collectAsState()?.value
+            StartScreen(
+                StartView(
+                    highscore = highscore,
+                    lastGame = lastGame(quiz, game.result),
+                    lastGameTone = if (game.result?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
+                    resumable = quiz != null && !quiz.isFinished,
+                    language = chosen.language,
+                    listen = chosen.listen,
+                    problem = game.problem?.let { stringResource(R.string.voice_error, it) },
+                ),
+                StartActions(
+                    play = ::play,
+                    newGame = game::newGame,
+                    language = { lifecycleScope.launch { game.settings.setLanguage(it) } },
+                    listen = { lifecycleScope.launch { game.settings.setListen(it) } },
+                ),
+            )
         }
     }
 }
 
-private fun label(outcome: Outcome): Int = when (outcome) {
-    Outcome.CORRECT -> R.string.outcome_correct
-    Outcome.WRONG -> R.string.outcome_wrong
-    Outcome.NOT_UNDERSTOOD -> R.string.outcome_not_understood
-    Outcome.NO_ANSWER -> R.string.outcome_no_answer
-    Outcome.SKIPPED -> R.string.outcome_skipped
+@Composable
+private fun Themed(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalQuizColors provides QuizColors.of(LocalContext.current), content = content)
+}
+
+/** One line about the paused or finished game for the start screen. */
+@Composable
+private fun lastGame(quiz: PositionQuiz?, result: SessionResult?): String? = when {
+    quiz == null -> null
+    !quiz.isFinished -> stringResource(R.string.paused_at, quiz.points)
+    result?.newHighscore == true -> stringResource(R.string.new_highscore)
+    quiz.endedByMistakes -> stringResource(R.string.game_over_with, quiz.score)
+    quiz.timeBonus > 0 -> stringResource(R.string.finished_bonus, quiz.score, quiz.timeBonus)
+    else -> stringResource(R.string.finished_with, quiz.score)
+}
+
+/** The quiz screen for the state of the session. */
+@Composable
+private fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean): QuizView {
+    val verdict = quiz.lastVerdict
+    // During the feedback the square that was answered stays on screen, not the next one.
+    val square = when (stage) {
+        is Stage.Asking -> stage.square
+        is Stage.Listening -> stage.square
+        Stage.Feedback, Stage.Closing -> verdict?.square
+        Stage.Idle -> quiz.currentSquare
+    } ?: quiz.currentSquare ?: verdict?.square
+    val index = quiz.squares.indexOf(square).coerceAtLeast(0)
+
+    var message = stringResource(R.string.asking)
+    var tone = Tone.NEUTRAL
+    var phase = Phase.SPEAKING
+    when (stage) {
+        is Stage.Listening -> {
+            phase = Phase.LISTENING
+            message = stringResource(if (listening) R.string.listening else R.string.answer_now)
+        }
+        Stage.Feedback, Stage.Closing -> if (verdict != null) {
+            phase = if (stage == Stage.Closing) Phase.FINISHED else Phase.FEEDBACK
+            val colour = stringResource(if (verdict.square.color == SquareColor.WHITE) R.string.white else R.string.black)
+            when (verdict.outcome) {
+                Outcome.CORRECT -> {
+                    message = stringResource(R.string.correct)
+                    tone = Tone.GOOD
+                }
+                Outcome.WRONG -> {
+                    message = stringResource(R.string.wrong_is, verdict.square.toString(), colour)
+                    tone = Tone.BAD
+                }
+                Outcome.NOT_UNDERSTOOD -> message = stringResource(R.string.not_understood)
+                Outcome.NO_ANSWER -> message = stringResource(R.string.no_answer)
+                Outcome.SKIPPED -> message = stringResource(R.string.skipped_is, verdict.square.toString(), colour)
+            }
+        }
+        else -> Unit
+    }
+    return QuizView(
+        square = square?.toString() ?: "–",
+        round = index / quiz.rules.squaresPerRound + 1,
+        rounds = quiz.rules.rounds,
+        points = quiz.points,
+        mistakes = quiz.mistakes,
+        maxMistakes = quiz.rules.maxMistakes,
+        phase = phase,
+        message = message,
+        tone = tone,
+        listenLeft = listenLeft(stage, listening),
+    )
+}
+
+/** Share of the listening time that is left; runs down frame by frame while listening. */
+@Composable
+private fun listenLeft(stage: Stage, listening: Boolean): Float {
+    if (stage !is Stage.Listening || !listening) return 1f
+    var now by remember(stage) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(stage) {
+        while (true) withFrameMillis { now = SystemClock.elapsedRealtime() }
+    }
+    val total = stage.timeout.inWholeMilliseconds.toFloat()
+    return (1f - (now - stage.sinceMillis) / total).coerceIn(0f, 1f)
+}
+
+/** A screen with made-up content, for screenshots. */
+@Composable
+private fun DemoScreen(demo: String) {
+    val quiz = QuizView(
+        square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
+        phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,
+    )
+    when (demo) {
+        "wrong" -> QuizScreen(
+            quiz.copy(
+                points = 20, mistakes = 2, phase = Phase.FEEDBACK, tone = Tone.BAD, listenLeft = 1f,
+                message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
+            ),
+        )
+        "start" -> StartScreen(StartView(highscore = 105, lastGame = stringResource(R.string.finished_bonus, 95, 20)))
+        "paused" -> StartScreen(StartView(highscore = 105, lastGame = stringResource(R.string.paused_at, 25), resumable = true))
+        else -> QuizScreen(quiz)
+    }
 }
