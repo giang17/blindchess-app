@@ -191,11 +191,21 @@ class PositionQuizTest {
     }
 
     @Test
-    fun gameOverByMistakesStillGetsTheBonusLikeTheOldApp() {
+    fun gameOverByMistakesGetsNoBonus() {
         val q = quiz().repeat(3) { wrong(it, 2.seconds) }
-        assertEquals(-15, q.points)
+        assertTrue(q.endedByMistakes)
+        assertEquals(2.seconds, q.averageAnswerTime)
+        assertEquals(0, q.timeBonus)
+        assertEquals(-15, q.score)
+    }
+
+    @Test
+    fun mistakesBelowTheLimitKeepTheBonus() {
+        val q = quiz().repeat(2) { wrong(it, 2.seconds) }.repeat(7) { right(it, 2.seconds) }
+        assertTrue(q.isFinished)
+        assertFalse(q.endedByMistakes)
         assertEquals(30, q.timeBonus)
-        assertEquals(15, q.score)
+        assertEquals(70 - 10 + 30, q.score)
     }
 
     @Test
@@ -210,7 +220,7 @@ class PositionQuizTest {
     @Test
     fun rulesAreParameters() {
         val rules = QuizRules(
-            rounds = 1, squaresPerRound = 2, maxMistakes = 1, attemptsPerSquare = 1,
+            rounds = 1, squaresPerRound = 2, maxMistakes = 2, attemptsPerSquare = 1,
             pointsCorrect = 3, pointsWrong = -1, pointsSkipped = -2,
             timeBonus = listOf(TimeBonus(5.seconds, 7)),
         )
@@ -219,8 +229,13 @@ class PositionQuizTest {
         assertEquals(Outcome.SKIPPED, skipped.lastVerdict!!.outcome)
         assertEquals(-2, skipped.points)
         val over = wrong(skipped, 1.seconds)
-        assertTrue(over.endedByMistakes)
+        assertTrue(over.isFinished)
+        assertFalse(over.endedByMistakes)
         assertEquals(-3 + 7, over.score)
+        val strict = PositionQuiz.withSquares(squares.take(2), rules.copy(maxMistakes = 1))
+        val gameOver = wrong(strict, 1.seconds)
+        assertTrue(gameOver.endedByMistakes)
+        assertEquals(-1, gameOver.score)
     }
 
     @Test

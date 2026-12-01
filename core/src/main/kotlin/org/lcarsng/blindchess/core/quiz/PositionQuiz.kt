@@ -14,7 +14,8 @@ import kotlin.time.Duration
  * counts for its round. Not understood / no answer ask the same square again, up to
  * [QuizRules.attemptsPerSquare] times; then the square counts as skipped. The game ends after
  * all rounds or after [QuizRules.maxMistakes] wrong answers. The time bonus is added at the
- * end, from the average answer time of the correct and wrong answers.
+ * end, from the average answer time of the correct and wrong answers, but only if the game was
+ * played to the end: a game over by mistakes gets no bonus.
  */
 @ConsistentCopyVisibility
 data class PositionQuiz private constructor(
@@ -58,8 +59,9 @@ data class PositionQuiz private constructor(
     /** Average response time of the correct and wrong answers; null if there were none. */
     val averageAnswerTime: Duration? get() = if (answered == 0) null else answerTimeTotal / answered
 
-    /** Time bonus; 0 until the game is over. */
-    val timeBonus: Int get() = if (isFinished) rules.bonusFor(averageAnswerTime) else 0
+    /** Time bonus; 0 until all rounds are played, and 0 after a game over by mistakes. */
+    val timeBonus: Int
+        get() = if (isFinished && !endedByMistakes) rules.bonusFor(averageAnswerTime) else 0
 
     /** Points including the time bonus. */
     val score: Int get() = points + timeBonus

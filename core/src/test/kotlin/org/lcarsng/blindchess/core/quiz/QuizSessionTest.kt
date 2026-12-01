@@ -134,7 +134,7 @@ class QuizSessionTest {
         assertEquals(3, s.listener.calls)
         val third = s.quiz.squares[2]
         assertEquals("Falsch, $third ist ${word(third)}.", s.speaker.spoken[s.speaker.spoken.size - 2])
-        assertTrue(s.speaker.spoken.last().startsWith("Spiel vorbei nach 3 Fehlern. 15 Punkte, davon 30 Zeitbonus."))
+        assertTrue(s.speaker.spoken.last().startsWith("Spiel vorbei nach 3 Fehlern. -15 Punkte. Im Schnitt 2,0 Sekunden"))
     }
 
     @Test
