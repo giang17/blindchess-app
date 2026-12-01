@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.view.KeyEvent
 import org.json.JSONObject
 
 /**
@@ -17,6 +18,10 @@ import org.json.JSONObject
  * The request is transient: the player below is told that it may resume afterwards. While the
  * game holds the focus, the recognizer takes it on top for every listening and returns it;
  * nothing needs to react to that.
+ *
+ * Not every player resumes: measured on the watch, the music app gave up its place 20 s after
+ * it was paused and stayed silent when the game returned the focus. So if music was playing
+ * when the game began, the "play" media key is sent at the end, like the button of a headset.
  *
  * @param trace write the grant to logcat (tag [VOICE_TAG])
  */
@@ -35,13 +40,20 @@ class AudioFocus(context: Context, private val trace: Boolean = false) {
             )
             .setOnAudioFocusChangeListener { }
             .build()
+        val musicWasPlaying = audio.isMusicActive
         val result = audio.requestAudioFocus(request)
-        if (trace) trace("focus", JSONObject().put("granted", result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED))
+        if (trace) {
+            trace("focus", JSONObject().put("granted", result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED).put("music", musicWasPlaying))
+        }
         try {
             return block()
         } finally {
             audio.abandonAudioFocusRequest(request)
-            if (trace) trace("focus", JSONObject().put("released", true))
+            if (musicWasPlaying) {
+                audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
+                audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
+            }
+            if (trace) trace("focus", JSONObject().put("released", true).put("playSent", musicWasPlaying))
         }
     }
 }
