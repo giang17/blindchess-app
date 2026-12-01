@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +43,14 @@ import org.lcarsng.blindchess.core.quiz.Outcome
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.QuizSession
 import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.phone.ui.LocalQuizColors
+import org.lcarsng.blindchess.phone.ui.Phase
+import org.lcarsng.blindchess.phone.ui.QuizColors
+import org.lcarsng.blindchess.phone.ui.QuizScreenA
+import org.lcarsng.blindchess.phone.ui.QuizScreenB
+import org.lcarsng.blindchess.phone.ui.QuizScreenC
+import org.lcarsng.blindchess.phone.ui.QuizView
+import org.lcarsng.blindchess.phone.ui.Tone
 import org.lcarsng.blindchess.voice.AndroidListener
 import org.lcarsng.blindchess.voice.AudioFocus
 import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
@@ -80,6 +89,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val trace = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        // Design comparisons (debug builds): --es demo ask|wrong --es variant A|B|C shows a layout
+        // with made-up content, without sound.
+        val demo = intent.getStringExtra("demo")
+        if (trace && demo != null) {
+            // Screenshots by adb also work while the phone is locked; nothing gets unlocked.
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+            setContent { DemoScreen(demo, intent.getStringExtra("variant") ?: "A") }
+            return
+        }
         speaker = TtsSpeaker(this, language, trace = trace)
         listener = AndroidListener(this, ElapsedRealtimeClock, trace = trace)
         focus = AudioFocus(this, trace = trace)
@@ -114,8 +133,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        listener.close()
-        speaker.close()
+        if (::listener.isInitialized) listener.close()
+        if (::speaker.isInitialized) speaker.close()
         super.onDestroy()
     }
 
@@ -153,6 +172,29 @@ class MainActivity : ComponentActivity() {
 
     private fun pause() {
         playing?.cancel()
+    }
+}
+
+/** A layout variant with made-up content, for screenshots. */
+@Composable
+private fun DemoScreen(demo: String, variant: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val wrong = demo == "wrong"
+    val view = QuizView(
+        square = "e4", round = 2, rounds = 3,
+        points = if (wrong) 20 else 25, mistakes = if (wrong) 2 else 1, maxMistakes = 3,
+        phase = if (wrong) Phase.FEEDBACK else Phase.LISTENING,
+        message = if (wrong) stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)) else stringResource(R.string.listening),
+        tone = if (wrong) Tone.BAD else Tone.NEUTRAL,
+        marks = listOf(Tone.GOOD, Tone.GOOD, Tone.BAD, Tone.GOOD) + (if (wrong) listOf(Tone.BAD) else listOf(null)) + List(4) { null },
+        listenLeft = if (wrong) 1f else 0.62f,
+    )
+    CompositionLocalProvider(LocalQuizColors provides QuizColors.of(context)) {
+        when (variant) {
+            "B" -> QuizScreenB(view)
+            "C" -> QuizScreenC(view)
+            else -> QuizScreenA(view)
+        }
     }
 }
 

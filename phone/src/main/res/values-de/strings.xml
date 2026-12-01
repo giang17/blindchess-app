@@ -17,4 +17,14 @@
     <string name="outcome_skipped">übersprungen</string>
     <string name="microphone_needed">Das Quiz braucht das Mikrofon, um die Antworten zu hören.</string>
     <string name="voice_error">Sprache ist nicht verfügbar: %1$s</string>
+    <string name="quiz_square_colour">Feldfarbe</string>
+    <string name="round">Runde</string>
+    <string name="points">Punkte</string>
+    <string name="mistakes">Fehler</string>
+    <string name="white">Weiß</string>
+    <string name="black">Schwarz</string>
+    <string name="repeat">Wiederholen</string>
+    <string name="skip">Überspringen</string>
+    <string name="listening">Ich höre …</string>
+    <string name="wrong_is">Falsch · %1$s ist %2$s</string>
 </resources>
