@@ -34,7 +34,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * The moment the answer began comes from the sound level ([SoundLevels]), not from the
  * recognizer's `onBeginningOfSpeech`: measured 01.12.2026, that fires offline 0.4 s after every
- * start, even in silence, and online 0.3 to 0.45 s late.
+ * start, even in silence, and online 0.1 to 0.5 s late.
  *
  * How recognizer errors end (measurements: docs/messungen in the documentation repository):
  * - 6 `SPEECH_TIMEOUT`, or 7 `NO_MATCH` without any sound: silence. The recognizer gives up
@@ -134,7 +134,7 @@ class AndroidListener(
                 log.put("readyMs", clock.nowMillis() - started)
             }
 
-            // Not used for timing: offline it fires 0.4 s after every start, online 0.3-0.45 s late.
+            // Not used for timing: offline it fires 0.4 s after every start, online 0.1-0.5 s late.
             override fun onBeginningOfSpeech() {
                 log.put("beginMs", clock.nowMillis() - started)
             }
