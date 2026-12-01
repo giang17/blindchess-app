@@ -36,9 +36,11 @@ import org.lcarsng.blindchess.core.HighscoreStore
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.QuizRules
 import org.lcarsng.blindchess.core.quiz.QuizSession
+import org.lcarsng.blindchess.core.quiz.SessionResult
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.core.speech.Vocabulary
 import org.lcarsng.blindchess.voice.AndroidListener
+import org.lcarsng.blindchess.voice.AudioFocus
 import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
 import org.lcarsng.blindchess.voice.TtsSpeaker
 import org.lcarsng.blindchess.voice.VoiceTrace
@@ -59,6 +61,7 @@ import kotlin.time.Duration.Companion.seconds
  *   (phase 2). Extras: `lang` (de-DE), `rounds` (1), `squares` per round (3), `timeout` in
  *   seconds to the first sound (8), `volume` 0..1 (1; 0 runs without sound), `warmup` (true),
  *   `offline` (true, prefer offline recognition), `rate` (speech rate; 0 = system setting),
+ *   `focus` (true): hold the audio focus for the whole game, so music pauses,
  *   `awaitnowifi` (false): wait until the default network is no longer Wi-Fi (at most 5 minutes)
  *   before the quiz starts, to measure a watch on the network of the phone; use with `wifi false`.
  *
@@ -415,13 +418,20 @@ class ProbeActivity : Activity() {
                     val net = awaitNoWifi()
                     emit("session_nowifi", JSONObject().put("ms", now() - t0).put("net", net ?: JSONObject.NULL).put("now", network()))
                 }
-                if (warmup) {
-                    val t0 = now()
-                    speaker.warmUp()
-                    emit("session_warmup", JSONObject().put("ms", now() - t0))
+                val play: suspend () -> SessionResult = {
+                    if (warmup) {
+                        val t0 = now()
+                        speaker.warmUp()
+                        emit("session_warmup", JSONObject().put("ms", now() - t0))
+                    }
+                    session.run()
                 }
                 val t0 = now()
-                val result = session.run()
+                val result = if (intent.getBooleanExtra("focus", true)) {
+                    AudioFocus(this@ProbeActivity, trace = true).hold(play)
+                } else {
+                    play()
+                }
                 emit("session_done", JSONObject().put("ms", now() - t0).put("score", result.quiz.score)
                     .put("correct", result.quiz.correct).put("mistakes", result.quiz.mistakes)
                     .put("skipped", result.quiz.skipped).put("bonus", result.quiz.timeBonus)

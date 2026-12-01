@@ -43,6 +43,7 @@ import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.QuizSession
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.voice.AndroidListener
+import org.lcarsng.blindchess.voice.AudioFocus
 import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
 import org.lcarsng.blindchess.voice.TtsSpeaker
 import org.lcarsng.blindchess.voice.VoiceException
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var speaker: TtsSpeaker
     private lateinit var listener: AndroidListener
+    private lateinit var focus: AudioFocus
     private val highscores = MemoryHighscores()
 
     private var session by mutableStateOf<QuizSession?>(null)
@@ -80,6 +82,7 @@ class MainActivity : ComponentActivity() {
         val trace = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         speaker = TtsSpeaker(this, language, trace = trace)
         listener = AndroidListener(this, ElapsedRealtimeClock, trace = trace)
+        focus = AudioFocus(this, trace = trace)
         // Load the voice now, so the first question is not late.
         lifecycleScope.launch {
             try {
@@ -134,7 +137,8 @@ class MainActivity : ComponentActivity() {
         // Lazy, so `playing` is set before the coroutine can end.
         val job = lifecycleScope.launch(start = CoroutineStart.LAZY) {
             try {
-                current.run()
+                // Music pauses for the game and gets the focus back when it ends or is paused.
+                focus.hold { current.run() }
                 highscore = highscores.best()
             } catch (e: VoiceException) {
                 problem = getString(R.string.voice_error, e.message)
