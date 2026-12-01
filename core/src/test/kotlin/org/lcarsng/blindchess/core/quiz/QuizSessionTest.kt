@@ -14,7 +14,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.SquareColor
+import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.core.speech.NoListener
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -209,5 +211,120 @@ class QuizSessionTest {
             ),
             speaker.spoken,
         )
+    }
+
+    // --- Buttons ---------------------------------------------------------------------------
+
+    private fun command(square: Square) = if (square.color == SquareColor.WHITE) Command.WHITE else Command.BLACK
+
+    @Test
+    fun aButtonAnswersWhileListening() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(11)))
+        s.listener.silent().silent()
+        val first = s.quiz.squares[0]
+
+        // question 0-2 s, listening from 2 s; the press comes 1.5 s into listening
+        val job = launch { s.session.run() }
+        advanceTimeBy(3_500)
+        runCurrent()
+        s.session.press(command(first))
+        runCurrent()
+
+        val state = s.session.state.value
+        assertEquals(Outcome.CORRECT, state.lastVerdict!!.outcome)
+        assertEquals(1500.milliseconds, state.lastVerdict.responseTime)
+        assertEquals(listOf(de.question(first)), s.speaker.spoken)
+        assertEquals("Richtig.", s.speaker.started.last())
+        job.cancel()
+    }
+
+    @Test
+    fun aButtonAnswersWhileTheQuestionIsSpokenAndStopsIt() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(12)))
+        val first = s.quiz.squares[0]
+
+        val job = launch { s.session.run() }
+        advanceTimeBy(1_000)
+        runCurrent()
+        s.session.press(command(first))
+        runCurrent()
+
+        val verdict = s.session.state.value.lastVerdict!!
+        assertEquals(Outcome.CORRECT, verdict.outcome)
+        assertEquals(0.milliseconds, verdict.responseTime)
+        assertFalse(de.question(first) in s.speaker.spoken)
+        assertEquals(0, s.listener.calls)
+        job.cancel()
+    }
+
+    @Test
+    fun repeatAndSkipButtons() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(13)))
+        s.listener.silent().silent().silent()
+        val (first, second) = s.quiz.squares
+
+        val job = launch { s.session.run() }
+        advanceTimeBy(3_000)
+        runCurrent()
+        s.session.press(Command.REPEAT)
+        advanceTimeBy(3_000) // the question again 3-5 s, listening from 5 s
+        runCurrent()
+        assertEquals(listOf(de.question(first), de.question(first)), s.speaker.spoken)
+        assertEquals(0, s.session.state.value.failedAttempts)
+
+        s.session.press(Command.SKIP)
+        runCurrent()
+        val state = s.session.state.value
+        assertEquals(Outcome.SKIPPED, state.lastVerdict!!.outcome)
+        assertEquals(SkipReason.PLAYER, state.lastVerdict.skipReason)
+        assertEquals(second, state.currentSquare)
+        job.cancel()
+    }
+
+    @Test
+    fun aPressDuringTheFeedbackDoesNotAnswerTheNextQuestion() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(14)))
+        val (first, second) = s.quiz.squares
+        s.listener.says(word(first)).silent()
+
+        // question 0-2 s, answer heard at 5.5 s, "Richtig." 5.5-7.5 s
+        val job = launch { s.session.run() }
+        advanceTimeBy(6_000)
+        runCurrent()
+        s.session.press(command(second))
+        advanceTimeBy(4_000) // next question 7.5-9.5 s, then listening
+        runCurrent()
+
+        val state = s.session.state.value
+        assertEquals(1, state.correct)
+        assertEquals(second, state.currentSquare)
+        assertEquals(de.question(second), s.speaker.spoken.last())
+        job.cancel()
+    }
+
+    @Test
+    fun aGameByButtonsOnly() = runTest {
+        val quiz = PositionQuiz.start(QuizRules(), Random(15))
+        val speaker = FakeSpeaker()
+        val session = QuizSession(quiz, speaker, NoListener, virtualClock(), FakeHighscoreStore())
+
+        val job = launch { session.run() }
+        for (square in quiz.squares) {
+            // question 2 s, then one second to think; the feedback takes 2 s
+            advanceTimeBy(3_000)
+            runCurrent()
+            session.press(command(square))
+            advanceTimeBy(2_000)
+            runCurrent()
+        }
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        assertTrue(job.isCompleted)
+        val state = session.state.value
+        assertTrue(state.isFinished)
+        assertEquals(9, state.correct)
+        assertEquals(1.seconds, state.averageAnswerTime)
+        assertEquals(120, state.score)
     }
 }

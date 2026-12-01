@@ -1,8 +1,12 @@
 package org.lcarsng.blindchess.core.quiz
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.selects.select
 import org.lcarsng.blindchess.core.Clock
 import org.lcarsng.blindchess.core.HighscoreStore
 import org.lcarsng.blindchess.core.Square
@@ -33,6 +37,10 @@ data class SessionResult(val quiz: PositionQuiz, val previousBest: Int, val newH
  * only replaced after a reply has been evaluated, so it stays as it was before the interrupted
  * move; calling [run] again asks the current square again.
  *
+ * Answers can also come from buttons ([press]). A press answers the current question at once,
+ * also while it is still being spoken, and stops speaking and listening. A [Listener] that
+ * never returns ([org.lcarsng.blindchess.core.speech.NoListener]) makes a game by buttons only.
+ *
  * Call [run] from one coroutine at a time.
  */
 class QuizSession(
@@ -57,6 +65,23 @@ class QuizSession(
     private val parser = AnswerParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
 
+    /** The latest button press that no question has taken yet. */
+    private val buttons = Channel<Command>(Channel.CONFLATED)
+
+    /** Where the answer to one question came from. */
+    private sealed interface Answer {
+        data class Voice(val heard: Heard) : Answer
+        data class Button(val command: Command, val atMillis: Long) : Answer
+    }
+
+    /**
+     * A button was pressed. It answers the question that is being asked right now; a press
+     * outside a question (during the feedback, after the game) has no effect.
+     */
+    fun press(command: Command) {
+        buttons.trySend(command)
+    }
+
     /** The quiz as it is now, for the user interface. */
     val state: StateFlow<PositionQuiz> = mutableState.asStateFlow()
 
@@ -80,17 +105,45 @@ class QuizSession(
     /** Asks for [square] until there is a reply; "repeat" asks again without using an attempt. */
     private suspend fun ask(square: Square): Reply {
         while (true) {
-            speaker.speak(phrases.question(square))
-            val askedAt = clock.nowMillis()
-            return when (val heard = listener.listen(vocabulary, listenTimeout)) {
-                Heard.Silence, is Heard.Failure -> Reply.Silence
-                is Heard.Speech -> when (parser.parse(heard.candidates.map { it.text })) {
-                    null -> Reply.Unrecognized
-                    Command.REPEAT -> continue
-                    Command.SKIP -> Reply.Skip
-                    Command.WHITE -> Reply.Color(SquareColor.WHITE, responseTime(askedAt, heard))
-                    Command.BLACK -> Reply.Color(SquareColor.BLACK, responseTime(askedAt, heard))
+            // A press from before this question does not answer it: take it out.
+            buttons.tryReceive()
+
+            var askedAt: Long? = null // end of the question; null while it is still being spoken
+            val answer = coroutineScope {
+                val voice = async {
+                    speaker.speak(phrases.question(square))
+                    askedAt = clock.nowMillis()
+                    listener.listen(vocabulary, listenTimeout)
                 }
+                val first = select {
+                    voice.onAwait { Answer.Voice(it) }
+                    buttons.onReceive { Answer.Button(it, clock.nowMillis()) }
+                }
+                voice.cancel() // a press stops speaking and listening
+                first
+            }
+
+            val command: Command
+            val responseTime: Duration
+            when (answer) {
+                is Answer.Button -> {
+                    command = answer.command
+                    // Pressed before the question ended: no time has passed yet.
+                    responseTime = (answer.atMillis - (askedAt ?: answer.atMillis)).coerceAtLeast(0).milliseconds
+                }
+                is Answer.Voice -> when (val heard = answer.heard) {
+                    Heard.Silence, is Heard.Failure -> return Reply.Silence
+                    is Heard.Speech -> {
+                        command = parser.parse(heard.candidates.map { it.text }) ?: return Reply.Unrecognized
+                        responseTime = responseTime(checkNotNull(askedAt), heard)
+                    }
+                }
+            }
+            when (command) {
+                Command.REPEAT -> continue
+                Command.SKIP -> return Reply.Skip
+                Command.WHITE -> return Reply.Color(SquareColor.WHITE, responseTime)
+                Command.BLACK -> return Reply.Color(SquareColor.BLACK, responseTime)
             }
         }
     }

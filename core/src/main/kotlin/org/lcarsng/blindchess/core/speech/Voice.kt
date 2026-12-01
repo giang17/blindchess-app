@@ -1,5 +1,6 @@
 package org.lcarsng.blindchess.core.speech
 
+import kotlinx.coroutines.awaitCancellation
 import kotlin.time.Duration
 
 /** Speech output. Implemented on Android with TextToSpeech (module `voice`). */
@@ -45,4 +46,9 @@ interface Listener {
      * Cancelling the calling coroutine stops listening.
      */
     suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard
+}
+
+/** Hears nothing and never returns: for a game answered by buttons only. */
+object NoListener : Listener {
+    override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard = awaitCancellation()
 }
