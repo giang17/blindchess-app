@@ -16,7 +16,15 @@ object ElapsedRealtimeClock : Clock {
 /** Logcat tag of the timing lines written when `trace` is on. */
 const val VOICE_TAG = "BlindChessVoice"
 
+/** Where trace lines go besides logcat; for measurements where logcat is out of reach. */
+object VoiceTrace {
+    @Volatile
+    var sink: ((String) -> Unit)? = null
+}
+
 /** One JSON line per measurement, like the probe. Only called when tracing. */
 internal fun trace(kind: String, data: JSONObject) {
-    Log.i(VOICE_TAG, data.put("kind", kind).toString())
+    val line = data.put("kind", kind).toString()
+    Log.i(VOICE_TAG, line)
+    VoiceTrace.sink?.invoke(line)
 }

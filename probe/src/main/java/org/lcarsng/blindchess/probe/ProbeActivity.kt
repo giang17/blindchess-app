@@ -24,10 +24,12 @@ import android.view.WindowManager
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.lcarsng.blindchess.core.HighscoreStore
@@ -39,7 +41,10 @@ import org.lcarsng.blindchess.core.speech.Vocabulary
 import org.lcarsng.blindchess.voice.AndroidListener
 import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
 import org.lcarsng.blindchess.voice.TtsSpeaker
+import org.lcarsng.blindchess.voice.VoiceTrace
+import java.io.File
 import java.util.Locale
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -53,7 +58,14 @@ import kotlin.time.Duration.Companion.seconds
  * - `session`: the real thing: a QuizSession of core with the engines of the module voice
  *   (phase 2). Extras: `lang` (de-DE), `rounds` (1), `squares` per round (3), `timeout` in
  *   seconds to the first sound (8), `volume` 0..1 (1; 0 runs without sound), `warmup` (true),
- *   `offline` (true, prefer offline recognition), `rate` (speech rate; 0 = system setting).
+ *   `offline` (true, prefer offline recognition), `rate` (speech rate; 0 = system setting),
+ *   `awaitnowifi` (false): wait until the default network is no longer Wi-Fi (at most 5 minutes)
+ *   before the quiz starts, to measure a watch on the network of the phone; use with `wifi false`.
+ *
+ * Extra `wifi` (true): request Wi-Fi while the activity lives (adb to a watch).
+ *
+ * Every line also goes to the file `files/probe.log` of the app (emptied at every start), for
+ * runs without adb: `adb shell run-as org.lcarsng.blindchess cat files/probe.log`.
  * - `say`: speaks the texts of the extra `texts` (separated by `|`) one after the other, to
  *   compare wordings by ear. Extras: `lang` (de-DE), `gap` in milliseconds between texts (700),
  *   `rates` (e.g. `1.0,1.3`): speaks all texts once per speech rate, each round announced as
@@ -70,6 +82,7 @@ class ProbeActivity : Activity() {
     private var recognizer: SpeechRecognizer? = null
     private val scope = MainScope()
     private var wifi: ConnectivityManager.NetworkCallback? = null
+    private var log: File? = null
     private var speaker: TtsSpeaker? = null
     private var listener: AndroidListener? = null
 
@@ -82,7 +95,9 @@ class ProbeActivity : Activity() {
         setTurnScreenOn(true)
         out = TextView(this).apply { textSize = 11f; setPadding(24, 48, 24, 48) }
         setContentView(ScrollView(this).apply { addView(out) })
-        holdWifi()
+        log = File(filesDir, "probe.log").apply { writeText("") }
+        VoiceTrace.sink = ::toFile
+        if (intent.getBooleanExtra("wifi", true)) holdWifi()
         when (intent.getStringExtra("mode") ?: "info") {
             "listen" -> startListenMode()
             "session" -> startSessionMode()
@@ -117,6 +132,7 @@ class ProbeActivity : Activity() {
 
     override fun onDestroy() {
         wifi?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
+        VoiceTrace.sink = null
         scope.cancel()
         listener?.close()
         speaker?.close()
@@ -129,7 +145,52 @@ class ProbeActivity : Activity() {
         data.put("kind", kind)
         val line = data.toString()
         Log.i(TAG, line)
+        toFile(line)
         out.append(line + "\n\n")
+    }
+
+    /** Appends a line with the wall-clock time; called from several threads. */
+    @Synchronized
+    private fun toFile(line: String) {
+        log?.appendText("${System.currentTimeMillis()} $line\n")
+    }
+
+    /** Transports and state of the default network, e.g. "BLUETOOTH validated". */
+    private fun network(): String {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        return describe(cm.getNetworkCapabilities(cm.activeNetwork))
+    }
+
+    private fun describe(caps: NetworkCapabilities?): String {
+        if (caps == null) return "none"
+        val names = listOf(
+            NetworkCapabilities.TRANSPORT_WIFI to "WIFI",
+            NetworkCapabilities.TRANSPORT_BLUETOOTH to "BLUETOOTH",
+            NetworkCapabilities.TRANSPORT_CELLULAR to "CELLULAR",
+        ).filter { caps.hasTransport(it.first) }.map { it.second }
+        val validated = if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) " validated" else " not validated"
+        return names.joinToString("+").ifEmpty { "other" } + validated
+    }
+
+    /** Suspends until the default network is not Wi-Fi (or gone); returns what it is then, null on timeout. */
+    private suspend fun awaitNoWifi(): String? {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val changed = CompletableDeferred<String>()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) changed.complete(describe(caps))
+            }
+
+            override fun onLost(network: Network) {
+                changed.complete("none")
+            }
+        }
+        cm.registerDefaultNetworkCallback(callback)
+        try {
+            return withTimeoutOrNull(5.minutes) { changed.await() }
+        } finally {
+            cm.unregisterNetworkCallback(callback)
+        }
     }
 
     private fun now() = SystemClock.elapsedRealtime()
@@ -343,11 +404,17 @@ class ProbeActivity : Activity() {
                 emit("session_verdict", JSONObject().put("square", v.square.toString()).put("outcome", v.outcome.name)
                     .put("responseMs", v.responseTime?.inWholeMilliseconds ?: JSONObject.NULL)
                     .put("attemptsLeft", v.attemptsLeft).put("skipReason", v.skipReason?.name ?: JSONObject.NULL)
-                    .put("points", quiz.points).put("at", now()))
+                    .put("points", quiz.points).put("at", now()).put("net", network()))
             }
         }
         scope.launch {
             try {
+                if (intent.getBooleanExtra("awaitnowifi", false)) {
+                    emit("session_wait", JSONObject().put("net", network()))
+                    val t0 = now()
+                    val net = awaitNoWifi()
+                    emit("session_nowifi", JSONObject().put("ms", now() - t0).put("net", net ?: JSONObject.NULL).put("now", network()))
+                }
                 if (warmup) {
                     val t0 = now()
                     speaker.warmUp()
@@ -358,6 +425,7 @@ class ProbeActivity : Activity() {
                 emit("session_done", JSONObject().put("ms", now() - t0).put("score", result.quiz.score)
                     .put("correct", result.quiz.correct).put("mistakes", result.quiz.mistakes)
                     .put("skipped", result.quiz.skipped).put("bonus", result.quiz.timeBonus)
+                    .put("net", network())
                     .put("avgMs", result.quiz.averageAnswerTime?.inWholeMilliseconds ?: JSONObject.NULL))
             } catch (e: CancellationException) {
                 throw e
