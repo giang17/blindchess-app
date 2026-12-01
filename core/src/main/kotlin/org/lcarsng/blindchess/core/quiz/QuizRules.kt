@@ -7,8 +7,13 @@ import kotlin.time.Duration.Companion.seconds
 data class TimeBonus(val below: Duration, val points: Int)
 
 /**
- * Rules of the position quiz. The defaults are the values of the first version of the app:
- * 3 rounds of 3 squares, game over after 3 wrong answers, +10/-5 points, time bonus 30/20/10.
+ * Rules of the position quiz. Rounds, mistake limit and points are the values of the first
+ * version of the app: 3 rounds of 3 squares, game over after 3 wrong answers, +10/-5 points,
+ * time bonus 30/20/10.
+ *
+ * The limits of the time bonus are new (2/3/4 s instead of 7/9/12 s): the answer time now runs
+ * from the end of the question to the first sound, without the question and the recognizer.
+ * Measured answers took 0.3 to 2.9 s.
  *
  * @property attemptsPerSquare how often a square is asked when nothing usable is heard
  *   (not understood or no answer) before it counts as skipped
@@ -24,9 +29,9 @@ data class QuizRules(
     val pointsWrong: Int = -5,
     val pointsSkipped: Int = 0,
     val timeBonus: List<TimeBonus> = listOf(
-        TimeBonus(7.seconds, 30),
-        TimeBonus(9.seconds, 20),
-        TimeBonus(12.seconds, 10),
+        TimeBonus(2.seconds, 30),
+        TimeBonus(3.seconds, 20),
+        TimeBonus(4.seconds, 10),
     ),
 ) {
     init {

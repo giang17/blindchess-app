@@ -16,6 +16,7 @@ import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.core.speech.Language
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class QuizSessionTest {
@@ -44,9 +45,9 @@ class QuizSessionTest {
         assertTrue(result.quiz.isFinished)
         assertEquals(9, result.quiz.correct)
         assertEquals(2.seconds, result.quiz.averageAnswerTime)
-        assertEquals(120, result.quiz.score)
+        assertEquals(110, result.quiz.score)
         assertTrue(result.newHighscore)
-        assertEquals(120, s.highscores.stored)
+        assertEquals(110, s.highscores.stored)
         assertEquals(result.quiz, s.session.state.value)
 
         val first = s.quiz.squares[0]
@@ -54,7 +55,7 @@ class QuizSessionTest {
         assertTrue(s.speaker.spoken.any { it.startsWith("Richtig. Runde 1 geschafft, 30 Punkte.") })
         assertTrue(s.speaker.spoken.any { it.startsWith("Richtig. Runde 2 geschafft, 60 Punkte.") })
         assertEquals(
-            "Quiz beendet. 120 Punkte, davon 30 Zeitbonus. Im Schnitt 2,0 Sekunden je Feld. Neuer Highscore!",
+            "Quiz beendet. 110 Punkte, davon 20 Zeitbonus. Im Schnitt 2,0 Sekunden je Feld. Neuer Highscore!",
             s.speaker.spoken.last(),
         )
         // question + feedback per square, then the final text
@@ -65,12 +66,12 @@ class QuizSessionTest {
     fun answerTimeRunsFromTheEndOfTheQuestionToTheFirstSound() = runTest {
         val rules = QuizRules(rounds = 1, squaresPerRound = 1)
         val s = Setup(this, PositionQuiz.start(rules, Random(1)))
-        // first sound 5 s after the question; the recognizer needs 4 s more (9 s to the result)
-        s.listener.says(word(s.quiz.squares[0]), firstSound = 5.seconds, recognition = 4.seconds)
+        // first sound 1.5 s after the question; the recognizer needs 4 s more (5.5 s to the result)
+        s.listener.says(word(s.quiz.squares[0]), firstSound = 1500.milliseconds, recognition = 4.seconds)
 
         val result = s.session.run()
 
-        assertEquals(5.seconds, result.quiz.averageAnswerTime)
+        assertEquals(1500.milliseconds, result.quiz.averageAnswerTime)
         assertEquals(30, result.quiz.timeBonus)
     }
 
@@ -204,7 +205,7 @@ class QuizSessionTest {
             listOf(
                 "What colour is the square $square?",
                 "Correct.",
-                "Quiz finished. 40 points, including a time bonus of 30. On average 2.0 seconds per square. New high score!",
+                "Quiz finished. 30 points, including a time bonus of 20. On average 2.0 seconds per square. New high score!",
             ),
             speaker.spoken,
         )

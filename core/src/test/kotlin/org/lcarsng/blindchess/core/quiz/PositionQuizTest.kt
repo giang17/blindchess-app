@@ -151,10 +151,10 @@ class PositionQuizTest {
 
     @Test
     fun perfectFastGame() {
-        val q = quiz().repeat(9) { right(it, 4.seconds) }
+        val q = quiz().repeat(9) { right(it, 1.seconds) }
         assertTrue(q.isFinished)
         assertEquals(90, q.points)
-        assertEquals(4.seconds, q.averageAnswerTime)
+        assertEquals(1.seconds, q.averageAnswerTime)
         assertEquals(30, q.timeBonus)
         assertEquals(120, q.score)
     }
@@ -162,12 +162,12 @@ class PositionQuizTest {
     @Test
     fun bonusTiersAtTheirLimits() {
         fun bonus(avg: Duration) = quiz().repeat(9) { right(it, avg) }.timeBonus
-        assertEquals(30, bonus(6999.milliseconds))
-        assertEquals(20, bonus(7.seconds))
-        assertEquals(20, bonus(8999.milliseconds))
-        assertEquals(10, bonus(9.seconds))
-        assertEquals(10, bonus(11999.milliseconds))
-        assertEquals(0, bonus(12.seconds))
+        assertEquals(30, bonus(1999.milliseconds))
+        assertEquals(20, bonus(2.seconds))
+        assertEquals(20, bonus(2999.milliseconds))
+        assertEquals(10, bonus(3.seconds))
+        assertEquals(10, bonus(3999.milliseconds))
+        assertEquals(0, bonus(4.seconds))
     }
 
     @Test
@@ -180,12 +180,12 @@ class PositionQuizTest {
 
     @Test
     fun averageCountsOnlyAnsweredSquares() {
-        // 2 skips (no time), then 7 answers: 4 s, 4 s, ... and one slow 11 s -> (6*4+11)/7 = 5 s
+        // 2 skips (no time), then 7 answers: six of 1 s and one slow 4.5 s -> 10.5 / 7 = 1.5 s
         var q = quiz().evaluate(Reply.Skip).evaluate(Reply.Silence).evaluate(Reply.Silence).evaluate(Reply.Silence)
-        repeat(6) { q = right(q, 4.seconds) }
-        q = wrong(q, 11.seconds)
+        repeat(6) { q = right(q, 1.seconds) }
+        q = wrong(q, 4500.milliseconds)
         assertTrue(q.isFinished)
-        assertEquals(5.seconds, q.averageAnswerTime)
+        assertEquals(1500.milliseconds, q.averageAnswerTime)
         assertEquals(30, q.timeBonus)
         assertEquals(60 - 5 + 30, q.score)
     }
@@ -201,7 +201,7 @@ class PositionQuizTest {
 
     @Test
     fun mistakesBelowTheLimitKeepTheBonus() {
-        val q = quiz().repeat(2) { wrong(it, 2.seconds) }.repeat(7) { right(it, 2.seconds) }
+        val q = quiz().repeat(2) { wrong(it, 1.seconds) }.repeat(7) { right(it, 1.seconds) }
         assertTrue(q.isFinished)
         assertFalse(q.endedByMistakes)
         assertEquals(30, q.timeBonus)
@@ -211,9 +211,9 @@ class PositionQuizTest {
     @Test
     fun highscoreComparison() {
         val done = quiz().repeat(9) { right(it, 10.seconds) }
-        assertEquals(100, done.score)
-        assertTrue(done.isNewHighscore(99))
-        assertFalse(done.isNewHighscore(100))
+        assertEquals(90, done.score)
+        assertTrue(done.isNewHighscore(89))
+        assertFalse(done.isNewHighscore(90))
         assertFalse(right(quiz()).isNewHighscore(0))
     }
 
