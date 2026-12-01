@@ -1,0 +1,51 @@
+package org.lcarsng.blindchess.core.quiz
+
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** Bonus points when the average answer time per square is below [below]. */
+data class TimeBonus(val below: Duration, val points: Int)
+
+/**
+ * Rules of the position quiz. The defaults are the values of the first version of the app:
+ * 3 rounds of 3 squares, game over after 3 wrong answers, +10/-5 points, time bonus 30/20/10.
+ *
+ * @property attemptsPerSquare how often a square is asked when nothing usable is heard
+ *   (not understood or no answer) before it counts as skipped
+ * @property timeBonus tiers, checked in order; the first tier whose limit is above the
+ *   average answer time wins
+ */
+data class QuizRules(
+    val rounds: Int = 3,
+    val squaresPerRound: Int = 3,
+    val maxMistakes: Int = 3,
+    val attemptsPerSquare: Int = 3,
+    val pointsCorrect: Int = 10,
+    val pointsWrong: Int = -5,
+    val pointsSkipped: Int = 0,
+    val timeBonus: List<TimeBonus> = listOf(
+        TimeBonus(7.seconds, 30),
+        TimeBonus(9.seconds, 20),
+        TimeBonus(12.seconds, 10),
+    ),
+) {
+    init {
+        require(rounds > 0) { "rounds must be positive" }
+        require(squaresPerRound > 0) { "squaresPerRound must be positive" }
+        require(rounds * squaresPerRound <= 64) { "a game cannot have more than 64 squares" }
+        require(maxMistakes > 0) { "maxMistakes must be positive" }
+        require(attemptsPerSquare > 0) { "attemptsPerSquare must be positive" }
+        require(timeBonus.zipWithNext().all { (a, b) -> a.below < b.below }) {
+            "timeBonus tiers must be sorted by ascending limit"
+        }
+    }
+
+    /** Number of squares asked in a full game. */
+    val totalSquares: Int get() = rounds * squaresPerRound
+
+    /** Bonus for an average answer time; 0 if there is none. */
+    fun bonusFor(averageAnswerTime: Duration?): Int {
+        if (averageAnswerTime == null) return 0
+        return timeBonus.firstOrNull { averageAnswerTime < it.below }?.points ?: 0
+    }
+}
