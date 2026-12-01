@@ -327,4 +327,45 @@ class QuizSessionTest {
         assertEquals(1.seconds, state.averageAnswerTime)
         assertEquals(120, state.score)
     }
+
+    // --- Stage -----------------------------------------------------------------------------
+
+    @Test
+    fun theStageFollowsTheFlow() = runTest {
+        val rules = QuizRules(rounds = 1, squaresPerRound = 1)
+        val s = Setup(this, PositionQuiz.start(rules, Random(16)))
+        val square = s.quiz.squares[0]
+        s.listener.says(word(square))
+        assertEquals(Stage.Idle, s.session.stage.value)
+
+        // question 0-2 s, listening 2-5.5 s, feedback 5.5-7.5 s, result from 7.5 s
+        val job = launch { s.session.run() }
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(Stage.Asking(square), s.session.stage.value)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(Stage.Listening(square, sinceMillis = 2_000, timeout = 8.seconds), s.session.stage.value)
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertEquals(Stage.Feedback, s.session.stage.value)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(Stage.Closing, s.session.stage.value)
+        job.join()
+        assertEquals(Stage.Idle, s.session.stage.value)
+    }
+
+    @Test
+    fun theStageIsIdleAfterACancel() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(17)))
+        s.listener.silent()
+        val job = launch { s.session.run() }
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertTrue(s.session.stage.value is Stage.Listening)
+        job.cancel()
+        runCurrent()
+        assertEquals(Stage.Idle, s.session.stage.value)
+    }
 }

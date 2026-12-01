@@ -22,6 +22,30 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * What the session is doing right now, for the user interface (a ring that runs down while
+ * listening, a text). It is only published; nothing in the flow reads it.
+ */
+sealed interface Stage {
+    /** Not running: before the game, paused, or over. */
+    data object Idle : Stage
+
+    /** The question for [square] is being spoken. */
+    data class Asking(val square: Square) : Stage
+
+    /**
+     * Waiting for the answer to [square] since [sinceMillis] ([Clock] time, the end of the
+     * question). The listener gives up [timeout] later.
+     */
+    data class Listening(val square: Square, val sinceMillis: Long, val timeout: Duration) : Stage
+
+    /** The feedback to the last reply is being spoken; see [PositionQuiz.lastVerdict]. */
+    data object Feedback : Stage
+
+    /** The game is over and the result is being spoken. */
+    data object Closing : Stage
+}
+
 /** Outcome of a finished [QuizSession.run]. */
 data class SessionResult(val quiz: PositionQuiz, val previousBest: Int, val newHighscore: Boolean)
 
@@ -85,21 +109,32 @@ class QuizSession(
     /** The quiz as it is now, for the user interface. */
     val state: StateFlow<PositionQuiz> = mutableState.asStateFlow()
 
+    private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
+
+    /** What the session is doing right now, for the user interface. */
+    val stage: StateFlow<Stage> = mutableStage.asStateFlow()
+
     /** Plays until the game is over, then compares and saves the highscore. */
     suspend fun run(): SessionResult {
-        while (true) {
+        try {
+            while (true) {
+                val quiz = mutableState.value
+                val square = quiz.currentSquare ?: break
+                val next = quiz.evaluate(ask(square))
+                mutableState.value = next
+                mutableStage.value = Stage.Feedback
+                speaker.speak(phrases.feedback(next))
+            }
             val quiz = mutableState.value
-            val square = quiz.currentSquare ?: break
-            val next = quiz.evaluate(ask(square))
-            mutableState.value = next
-            speaker.speak(phrases.feedback(next))
+            val previousBest = highscores.best()
+            val newHighscore = quiz.isNewHighscore(previousBest)
+            if (newHighscore) highscores.save(quiz.score)
+            mutableStage.value = Stage.Closing
+            speaker.speak(phrases.finished(quiz, newHighscore))
+            return SessionResult(quiz, previousBest, newHighscore)
+        } finally {
+            mutableStage.value = Stage.Idle
         }
-        val quiz = mutableState.value
-        val previousBest = highscores.best()
-        val newHighscore = quiz.isNewHighscore(previousBest)
-        if (newHighscore) highscores.save(quiz.score)
-        speaker.speak(phrases.finished(quiz, newHighscore))
-        return SessionResult(quiz, previousBest, newHighscore)
     }
 
     /** Asks for [square] until there is a reply; "repeat" asks again without using an attempt. */
@@ -109,10 +144,13 @@ class QuizSession(
             buttons.tryReceive()
 
             var askedAt: Long? = null // end of the question; null while it is still being spoken
+            mutableStage.value = Stage.Asking(square)
             val answer = coroutineScope {
                 val voice = async {
                     speaker.speak(phrases.question(square))
-                    askedAt = clock.nowMillis()
+                    askedAt = clock.nowMillis().also {
+                        mutableStage.value = Stage.Listening(square, it, listenTimeout)
+                    }
                     listener.listen(vocabulary, listenTimeout)
                 }
                 val first = select {
