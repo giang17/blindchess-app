@@ -130,7 +130,8 @@ fun StartScreen(view: StartView, actions: StartActions = StartActions()) = Scree
             }
         }
         Group(Modifier.weight(2f).fillMaxSize(), pad = 8.dp) {
-            Label((view.lastGame ?: "").uppercase(), 22.sp, toneColor(view.lastGameTone))
+            // Before the first game since the app opened: "ready" instead of an empty box.
+            Label((view.lastGame ?: stringResource(R.string.ready)).uppercase(), 22.sp, toneColor(view.lastGameTone))
         }
     }
     view.problem?.let { Label(it, 18.sp, colors.bad, modifier = Modifier.fillMaxWidth()) }

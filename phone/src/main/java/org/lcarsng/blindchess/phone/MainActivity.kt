@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|start|paused shows a
+        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|start|ready|paused shows a
         // screen with made-up content, without sound; also while the phone is locked.
         val demo = intent.getStringExtra("demo")
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -181,6 +181,7 @@ private fun DemoScreen(demo: String) {
                 message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
             ),
         )
+        "ready" -> StartScreen(StartView(highscore = 105))
         "start" -> StartScreen(StartView(highscore = 105, lastGame = stringResource(R.string.finished_bonus, 95, 20)))
         "paused" -> StartScreen(StartView(highscore = 105, lastGame = stringResource(R.string.paused_at, 25), resumable = true))
         else -> QuizScreen(quiz)

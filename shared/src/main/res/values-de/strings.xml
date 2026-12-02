@@ -32,6 +32,7 @@
     <string name="finished_bonus">Beendet · %1$d Punkte, Bonus %2$d</string>
     <string name="game_over_with">Spiel vorbei · %1$d Punkte</string>
     <string name="new_highscore">Neuer Highscore</string>
+    <string name="ready">Bereit</string>
     <string name="round_short">R</string>
     <string name="points_short">P</string>
     <string name="mistakes_short">F</string>
