@@ -26,7 +26,8 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Extras: `engine` vosk (default; grammar of the 64 squares in German, see [germanSquarePhrases])
  * or android (system recognizer, no square biasing), `letters` for vosk: single (default, the
- * letters "a".."h" as words), spelled ("be", "zeh", "geh" ...) or names (Anton, Berta ...),
+ * letters "a".."h" as words), spelled ("be", "zeh", "geh" ...), names (Anton, Berta ...) or both
+ * (single letters and names),
  * `targets` comma separated (default [DEFAULT_TARGETS]), `timeout` seconds (8), `voskend`.
  * German only.
  */
@@ -106,6 +107,9 @@ internal class SquareProbe(
                 listOf("e", "eh"), listOf("f"), listOf("ge", "geh"), listOf("ha", "hah"),
             ),
             "names" to listOf("anton", "berta", "cäsar", "dora", "emil", "friedrich", "gustav", "heinrich").map { listOf(it) },
+            // Both (user 02.12.2026): the letter or its name, e.g. "e fünf" or "Berta drei".
+            "both" to "abcdefgh".toList().zip(listOf("anton", "berta", "cäsar", "dora", "emil", "friedrich", "gustav", "heinrich"))
+                .map { (letter, name) -> listOf(letter.toString(), name) },
         )
         private val RANKS = listOf("eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht")
 
