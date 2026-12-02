@@ -23,7 +23,7 @@ object VoiceTrace {
 }
 
 /** One JSON line per measurement, like the probe. Only called when tracing. */
-internal fun trace(kind: String, data: JSONObject) {
+fun trace(kind: String, data: JSONObject) {
     val line = data.put("kind", kind).toString()
     Log.i(VOICE_TAG, line)
     VoiceTrace.sink?.invoke(line)

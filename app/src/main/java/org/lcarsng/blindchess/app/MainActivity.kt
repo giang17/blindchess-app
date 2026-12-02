@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.app.tile.QuizTile
 import org.lcarsng.blindchess.core.speech.Command
+import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.shared.Game
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Phase
@@ -44,11 +45,20 @@ import org.lcarsng.blindchess.shared.StartView
 import org.lcarsng.blindchess.shared.StoredHighscores
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.lastGame
+import org.lcarsng.blindchess.vosk.VOSK_MODEL_DE
+import org.lcarsng.blindchess.vosk.VoskListener
+import org.lcarsng.blindchess.vosk.VoskModel
 import org.lcarsng.blindchess.shared.quizView
 
 /** Everything is wired by hand here; the app object lives as long as the process. */
 class BlindChessWatchApp : Application() {
-    val game by lazy { Game(this) }
+    // German on the watch with Vosk: the system recognizer has no offline German here and
+    // online it was slower (measured 02.12.2026, issue 6). English stays with the system (offline).
+    val game by lazy {
+        Game(this) { trace ->
+            mapOf(Language.GERMAN to VoskListener(mapOf(Language.GERMAN to VoskModel.fromAssets(this, VOSK_MODEL_DE)), trace = trace))
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()

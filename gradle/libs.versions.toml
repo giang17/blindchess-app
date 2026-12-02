@@ -14,6 +14,8 @@ playServicesWearable = "20.0.1"
 # Tile of the watch (Glance Wear with Remote Compose, alpha), same as the Calendar Ring Clock.
 glanceWear = "1.0.0-alpha23"
 remoteCompose = "1.0.0-alpha24"
+# Offline speech recognition (trial on the watch, issue 6 of the documentation repository).
+vosk = "0.3.75"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -36,6 +38,7 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+vosk-android = { group = "com.alphacephei", name = "vosk-android", version.ref = "vosk" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

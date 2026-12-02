@@ -46,6 +46,25 @@ interface Listener {
      * Cancelling the calling coroutine stops listening.
      */
     suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard
+
+    /**
+     * Gets ready to listen in [language] (e.g. loads a model), so the first answer is not late.
+     * Optional: [listen] must work without it.
+     */
+    suspend fun prepare(language: Language) {}
+}
+
+/** Listens with the listener of the vocabulary's language; [default] for all others. */
+class ListenerByLanguage(
+    private val default: Listener,
+    private val byLanguage: Map<Language, Listener>,
+) : Listener {
+    private fun of(language: Language) = byLanguage[language] ?: default
+
+    override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard =
+        of(vocabulary.language).listen(vocabulary, timeout)
+
+    override suspend fun prepare(language: Language) = of(language).prepare(language)
 }
 
 /** Hears nothing and never returns: for a game answered by buttons only. */

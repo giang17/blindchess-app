@@ -38,6 +38,7 @@ import org.lcarsng.blindchess.core.quiz.QuizRules
 import org.lcarsng.blindchess.core.quiz.QuizSession
 import org.lcarsng.blindchess.core.quiz.SessionResult
 import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.core.speech.Listener
 import org.lcarsng.blindchess.core.speech.Vocabulary
 import org.lcarsng.blindchess.voice.AndroidListener
 import org.lcarsng.blindchess.voice.AudioFocus
@@ -45,6 +46,9 @@ import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
 import org.lcarsng.blindchess.voice.TtsSpeaker
 import org.lcarsng.blindchess.voice.VoiceTrace
 import org.lcarsng.blindchess.voice.describeNetwork
+import org.lcarsng.blindchess.vosk.VoskListener
+import org.lcarsng.blindchess.vosk.VOSK_MODEL_DE
+import org.lcarsng.blindchess.vosk.VoskModel
 import java.io.File
 import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
@@ -62,6 +66,10 @@ import kotlin.time.Duration.Companion.seconds
  *   (phase 2). Extras: `lang` (de-DE), `rounds` (1), `squares` per round (3), `timeout` in
  *   seconds to the first sound (8), `volume` 0..1 (1; 0 runs without sound), `warmup` (true),
  *   `offline` (true, prefer offline recognition), `rate` (speech rate; 0 = system setting),
+ *   `engine` (android; vosk: [VoskListener], German only, with the model from the assets of
+ *   the watch app, or with the extra `model` a directory in `files/` copied there with adb and
+ *   run-as; `voskend` seconds of silence that end an answer, 0 = as in the model, without it
+ *   the default of the listener),
  *   `focus` (true): hold the audio focus for the whole game, so music pauses,
  *   `awaitnowifi` (false): wait until the default network is no longer Wi-Fi (at most 5 minutes)
  *   before the quiz starts, to measure a watch on the network of the phone; use with `wifi false`.
@@ -89,7 +97,7 @@ class ProbeActivity : Activity() {
     private var log: File? = null
     private var appSink: ((String) -> Unit)? = null
     private var speaker: TtsSpeaker? = null
-    private var listener: AndroidListener? = null
+    private var listener: AutoCloseable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -377,13 +385,29 @@ class ProbeActivity : Activity() {
         val volume = intent.getFloatExtra("volume", 1f)
         val warmup = intent.getBooleanExtra("warmup", true)
         emit("session_setup", JSONObject().put("lang", language.tag).put("rounds", rules.rounds)
-            .put("squares", rules.squaresPerRound).put("timeout", timeout).put("volume", volume.toDouble()).put("warmup", warmup))
+            .put("squares", rules.squaresPerRound).put("timeout", timeout).put("engine", intent.getStringExtra("engine") ?: "android").put("volume", volume.toDouble()).put("warmup", warmup))
 
         val rate = intent.getFloatExtra("rate", 0f).takeIf { it > 0f }
         val speaker = TtsSpeaker(this, language, volume, rate, trace = true).also { speaker = it }
-        val listener = AndroidListener(
+        val engine = intent.getStringExtra("engine") ?: "android"
+        val vosk = if (engine == "vosk") {
+            // A model copied by adb goes in with run-as: the app cannot read files that adb put
+            // into its external directory (measured 02.12.2026, permission denied).
+            val model = intent.getStringExtra("model")?.let { VoskModel.at(File(filesDir, it)) }
+                ?: VoskModel.fromAssets(this, VOSK_MODEL_DE)
+            if (intent.hasExtra("voskend")) {
+                val end = intent.getFloatExtra("voskend", 0f).takeIf { it > 0f }
+                VoskListener(mapOf(Language.GERMAN to model), ElapsedRealtimeClock, endSilence = end, trace = true)
+            } else {
+                VoskListener(mapOf(Language.GERMAN to model), ElapsedRealtimeClock, trace = true)
+            }
+        } else {
+            null
+        }
+        val listener: Listener = vosk ?: AndroidListener(
             this, ElapsedRealtimeClock, preferOffline = intent.getBooleanExtra("offline", true), trace = true,
-        ).also { listener = it }
+        )
+        this.listener = listener as AutoCloseable
         val highscores = object : HighscoreStore {
             var stored = 0
             override suspend fun best() = stored
@@ -411,6 +435,11 @@ class ProbeActivity : Activity() {
                     emit("session_nowifi", JSONObject().put("ms", now() - t0).put("net", net ?: JSONObject.NULL).put("now", network()))
                 }
                 val play: suspend () -> SessionResult = {
+                    if (vosk != null) {
+                        val t0 = now()
+                        vosk.load(language)
+                        emit("session_vosk", JSONObject().put("ms", now() - t0))
+                    }
                     if (warmup) {
                         val t0 = now()
                         speaker.warmUp()

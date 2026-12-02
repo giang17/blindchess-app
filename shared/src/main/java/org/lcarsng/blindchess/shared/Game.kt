@@ -2,6 +2,7 @@ package org.lcarsng.blindchess.shared
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -14,6 +15,8 @@ import org.lcarsng.blindchess.core.quiz.QuizSession
 import org.lcarsng.blindchess.core.quiz.SessionResult
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.core.speech.Listener
+import org.lcarsng.blindchess.core.speech.ListenerByLanguage
 import org.lcarsng.blindchess.core.speech.NoListener
 import org.lcarsng.blindchess.voice.AndroidListener
 import org.lcarsng.blindchess.voice.AudioFocus
@@ -31,8 +34,14 @@ import java.io.File
  *
  * The quiz runs as one coroutine. [pause] cancels it; the state stays in the session and [play]
  * asks the current square again.
+ *
+ * @param recognizers listeners per language that replace the system recognizer (the watch:
+ *   Vosk for German); called once with the trace flag of the build
  */
-class Game(private val context: Context) {
+class Game(
+    private val context: Context,
+    recognizers: (trace: Boolean) -> Map<Language, Listener> = { emptyMap() },
+) {
 
     private val scope = MainScope()
     private val trace = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -50,7 +59,7 @@ class Game(private val context: Context) {
     val highscores = StoredHighscores(context).also { scope.launch { it.sync() } }
 
     private val speakers = mutableMapOf<Language, TtsSpeaker>()
-    private val listener = AndroidListener(context, ElapsedRealtimeClock, trace = trace)
+    private val listener = ListenerByLanguage(AndroidListener(context, ElapsedRealtimeClock, trace = trace), recognizers(trace))
     private val focus = AudioFocus(context, trace = trace)
     private var job: Job? = null
 
@@ -73,9 +82,20 @@ class Game(private val context: Context) {
     private fun speaker(language: Language) =
         speakers.getOrPut(language) { TtsSpeaker(context, language, trace = trace) }
 
-    /** Loads the voice, so the first question is not late. Not during a game. */
+    /** Loads the voice and the recognizer, so the first question is not late. Not during a game. */
     fun warmUp(language: Language) {
         if (job != null) return
+        // Its own coroutine: a model takes seconds to load (Vosk on the watch: 5.5 s) and must
+        // not hold up the voice; a game that starts meanwhile waits for it in listen().
+        scope.launch {
+            try {
+                listener.prepare(language)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Shows in the game as a failed listening attempt.
+            }
+        }
         scope.launch {
             try {
                 speaker(language).warmUp()
@@ -101,7 +121,12 @@ class Game(private val context: Context) {
         val started = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 // Music pauses for the game and comes back when it ends or is paused.
-                mutableResult.value = focus.hold { current.run() }
+                mutableResult.value = focus.hold {
+                    // No question before the recognizer is ready: on the watch an answer given
+                    // while the Vosk model was still loading (7 s) was lost (02.12.2026).
+                    if (listen) listener.prepare(language)
+                    current.run()
+                }
             } catch (e: VoiceException) {
                 problem.value = e.message
             } finally {

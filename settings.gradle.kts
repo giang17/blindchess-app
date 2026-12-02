@@ -27,6 +27,7 @@ rootProject.name = "Blind Chess"
 include(":core")
 // voice: Android speech output and recognition behind the interfaces of core.
 include(":voice")
+include(":vosk")
 // shared: game, texts and style for the phone and the watch app.
 include(":shared")
 // app: Wear OS, phone: handheld. Both thin UIs on top of core.

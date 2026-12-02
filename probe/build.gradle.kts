@@ -23,4 +23,5 @@ android {
 dependencies {
     // Mode "session" plays the quiz with the real engines.
     implementation(project(":voice"))
+    implementation(project(":vosk"))
 }
