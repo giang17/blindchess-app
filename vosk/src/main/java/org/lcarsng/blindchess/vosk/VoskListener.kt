@@ -122,9 +122,10 @@ class VoskListener(
     }
 
     /**
-     * One recording. Null when the microphone delivered only full scale ([STUCK_CHUNKS] chunks in
-     * a row, before any word): measured in the watch app 02.12.2026, twice for a whole attempt
-     * of 8 s (every chunk at 0 dBFS), while the next recording was fine. Then record again.
+     * One recording. Null when the microphone delivered garbage: [STUCK_CHUNKS] chunks in a row
+     * whose peak is at full scale, before any word. Measured on the watch 02.12.2026: three
+     * attempts of 8 s with every chunk peaking at 0 dBFS (speech peaked at -8 dBFS or lower),
+     * while the next recording was fine; not every sample was at full scale. Then record again.
      */
     @SuppressLint("MissingPermission")   // the apps ask for RECORD_AUDIO before a game
     private suspend fun listenWith(model: Model, phrases: List<String>, language: Language, timeout: Duration): Heard? {
@@ -166,8 +167,9 @@ class VoskListener(
                 val read = record.read(buffer, 0, buffer.size)
                 if (read < 0) return Heard.Failure("microphone read error $read")
                 val now = clock.nowMillis()
-                if (trace) levels.put(JSONArray().put(now - origin).put(dbfs(buffer, read)))
-                stuck = if (saturated(buffer, read)) stuck + 1 else 0
+                val chunk = ChunkStats.of(buffer, read)
+                if (trace) levels.put(JSONArray().put(now - origin).put(chunk.peakDb).put(chunk.clipped).put(chunk.meanDb))
+                stuck = if (chunk.clipped > 0) stuck + 1 else 0
                 if (stuck >= STUCK_CHUNKS && firstPartial == null) {
                     log.put("stuckMs", now - origin)
                     return null
@@ -238,28 +240,35 @@ class VoskListener(
         return Heard.Speech(listOf(Candidate(known, confidences.minOrNull()?.toFloat())), start)
     }
 
-    /** True when every sample of the chunk is at (or next to) full scale. */
-    private fun saturated(buffer: ByteArray, length: Int): Boolean {
-        if (length < 2) return false
-        var i = 0
-        while (i + 1 < length) {
-            val sample = ((buffer[i].toInt() and 0xff) or (buffer[i + 1].toInt() shl 8)).toShort().toInt()
-            if (abs(sample) < SATURATED) return false
-            i += 2
-        }
-        return true
-    }
+    /**
+     * Level of one chunk, for the trace and to notice garbage from the microphone.
+     *
+     * @property peakDb highest sample in dB below full scale (0 = loudest)
+     * @property clipped number of samples at full scale
+     * @property meanDb mean absolute sample in dB below full scale
+     */
+    private class ChunkStats(val peakDb: Double, val clipped: Int, val meanDb: Double) {
+        companion object {
+            fun of(buffer: ByteArray, length: Int): ChunkStats {
+                var peak = 1
+                var clipped = 0
+                var sum = 0L
+                var count = 0
+                var i = 0
+                while (i + 1 < length) {
+                    val sample = abs(((buffer[i].toInt() and 0xff) or (buffer[i + 1].toInt() shl 8)).toShort().toInt())
+                    peak = maxOf(peak, sample)
+                    if (sample >= FULL_SCALE) clipped++
+                    sum += sample
+                    count++
+                    i += 2
+                }
+                val mean = if (count == 0) 1.0 else maxOf(1.0, sum.toDouble() / count)
+                return ChunkStats(db(peak.toDouble()), clipped, db(mean))
+            }
 
-    /** Peak level of a chunk in dB below full scale (0 = loudest), for the trace. */
-    private fun dbfs(buffer: ByteArray, length: Int): Double {
-        var peak = 1
-        var i = 0
-        while (i + 1 < length) {
-            val sample = (buffer[i].toInt() and 0xff) or (buffer[i + 1].toInt() shl 8)
-            peak = maxOf(peak, abs(sample.toShort().toInt()))
-            i += 2
+            private fun db(value: Double) = Math.round(20 * log10(value / 32768.0) * 10) / 10.0
         }
-        return Math.round(20 * log10(peak / 32768.0) * 10) / 10.0
     }
 
     /** Frees the models. */
@@ -272,8 +281,8 @@ class VoskListener(
         const val SAMPLE_RATE = 16000
         const val CHUNK_MILLIS = 100
         const val UNKNOWN = "[unk]"
-        const val STUCK_CHUNKS = 3
-        const val SATURATED = 32000
+        const val STUCK_CHUNKS = 5
+        const val FULL_SCALE = 32767
         const val MAX_RESTARTS = 2
 
         /** Shortest time worth recording again after a stuck microphone. */
