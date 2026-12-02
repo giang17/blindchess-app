@@ -32,7 +32,13 @@
     <string name="answer_now">Deine Antwort?</string>
     <string name="correct">Richtig</string>
     <string name="not_understood">Nicht verstanden</string>
-    <string name="no_answer">Nichts gehört</string>
+    <!-- The time to listen is up; the tries left for this square or knight position. -->
+    <plurals name="time_up_left">
+        <item quantity="one">Zeit um · noch %d Versuch</item>
+        <item quantity="other">Zeit um · noch %d Versuche</item>
+    </plurals>
+    <string name="time_up_is">Zeit um · %1$s ist %2$s</string>
+    <string name="listen_failed">Zuhören ging nicht</string>
     <string name="skipped_is">Übersprungen · %1$s ist %2$s</string>
     <string name="paused_at">Pause · %1$d Punkte</string>
     <string name="finished_with">Beendet · %1$d Punkte</string>

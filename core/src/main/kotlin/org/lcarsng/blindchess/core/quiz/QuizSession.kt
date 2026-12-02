@@ -135,6 +135,7 @@ class QuizSession(
             val responseTime: Duration
             when (val answer = prompter.ask(phrases.question(square), square, vocabulary)) {
                 Answer.Silence -> return Reply.Silence
+                Answer.Failed -> return Reply.Failed
                 is Answer.Spoken -> {
                     command = parser.parse(answer.candidates) ?: return Reply.Unrecognized
                     responseTime = answer.responseTime

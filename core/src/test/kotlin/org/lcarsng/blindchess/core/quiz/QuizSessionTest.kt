@@ -92,13 +92,48 @@ class QuizSessionTest {
         assertEquals(11, s.listener.calls)
         assertEquals(
             listOf(
-                de.question(first), "Ich habe nichts gehört.",
+                de.question(first), "Zeit abgelaufen. Noch 2 Versuche.",
                 de.question(first), "Nicht verstanden. Sag weiß oder schwarz.",
                 de.question(first), "Ich überspringe $first. Es ist ${word(first)}.",
                 de.question(s.quiz.squares[1]),
             ),
             s.speaker.spoken.take(7),
         )
+    }
+
+    @Test
+    fun whenTheTimeIsUpTheTriesLeftAreSaid() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(5)))
+        val first = s.quiz.squares[0]
+        s.listener.silent().silent().silent()
+        s.quiz.squares.drop(1).forEach { s.listener.says(word(it)) }
+
+        val result = s.session.run()
+
+        assertEquals(1, result.quiz.skipped)
+        assertEquals(0, result.quiz.mistakes)
+        assertEquals(
+            listOf(
+                de.question(first), "Zeit abgelaufen. Noch 2 Versuche.",
+                de.question(first), "Zeit abgelaufen. Noch ein Versuch.",
+                de.question(first), "Zeit abgelaufen. $first ist ${word(first)}.",
+                de.question(s.quiz.squares[1]),
+            ),
+            s.speaker.spoken.take(7),
+        )
+    }
+
+    @Test
+    fun aFailedRecognizerIsNotCalledTimeUp() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(5)))
+        val first = s.quiz.squares[0]
+        s.listener.fails().says(word(first))
+        s.quiz.squares.drop(1).forEach { s.listener.says(word(it)) }
+
+        val result = s.session.run()
+
+        assertEquals(0, result.quiz.skipped)
+        assertEquals(listOf(de.question(first), "Ich konnte nicht zuhören.", de.question(first), "Richtig."), s.speaker.spoken.take(4))
     }
 
     @Test

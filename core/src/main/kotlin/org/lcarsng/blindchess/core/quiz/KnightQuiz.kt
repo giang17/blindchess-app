@@ -22,8 +22,11 @@ sealed interface KnightReply {
     /** Something was heard, but no square and no command. */
     data object Unrecognized : KnightReply
 
-    /** Nothing was heard before the timeout (or the recognizer failed). */
+    /** Nothing was heard before the timeout: the time was up. */
     data object Silence : KnightReply
+
+    /** The recognizer failed; not the player's doing, but it uses an attempt like silence. */
+    data object Failed : KnightReply
 }
 
 /** Result of one reply in the knight quiz. */
@@ -32,6 +35,7 @@ enum class KnightOutcome {
     ANSWERED,
     NOT_UNDERSTOOD,
     NO_ANSWER,
+    LISTEN_FAILED,
 
     /** The position was given up, by the player or after too many unusable answers. */
     SKIPPED,
@@ -55,8 +59,9 @@ data class NamedSquare(val square: Square, val outcome: SquareOutcome)
  * @property wrong the wrong squares named in this position so far
  * @property positionDone true if the reply finished the position (all found or skipped); a
  *   game lost in the middle of a position does not finish it
- * @property attemptsLeft for [KnightOutcome.NOT_UNDERSTOOD] and [KnightOutcome.NO_ANSWER]: how
- *   many unusable answers in a row are still allowed before the position is skipped
+ * @property attemptsLeft for [KnightOutcome.NOT_UNDERSTOOD], [KnightOutcome.NO_ANSWER] and
+ *   [KnightOutcome.LISTEN_FAILED]: how many unusable answers in a row are still allowed
+ *   before the position is skipped
  * @property skipReason only for [KnightOutcome.SKIPPED]
  */
 data class KnightVerdict(
@@ -92,7 +97,7 @@ data class KnightVerdict(
  * and counts as a mistake (also when it was named before); a square found before costs
  * nothing. After [QuizRules.maxMistakes] mistakes in the whole game it is over. "Skip" gives
  * up the position; so do [QuizRules.attemptsPerSquare] unusable answers in a row (not
- * understood or nothing heard). A solved or skipped position counts for its round.
+ * understood, nothing heard or listening failed). A solved or skipped position counts for its round.
  *
  * The time bonus is added at the end, from the average time of the answers that found or
  * missed a square, but only if the game was played to the end.
@@ -164,6 +169,7 @@ data class KnightQuiz private constructor(
             KnightReply.Skip -> skip(knight, SkipReason.PLAYER)
             KnightReply.Unrecognized -> retryOrSkip(knight, KnightOutcome.NOT_UNDERSTOOD, SkipReason.NOT_UNDERSTOOD)
             KnightReply.Silence -> retryOrSkip(knight, KnightOutcome.NO_ANSWER, SkipReason.NO_ANSWER)
+            KnightReply.Failed -> retryOrSkip(knight, KnightOutcome.LISTEN_FAILED, SkipReason.LISTEN_FAILED)
         }
     }
 

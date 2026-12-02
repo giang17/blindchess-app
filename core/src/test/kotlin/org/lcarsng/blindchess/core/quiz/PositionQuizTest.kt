@@ -97,6 +97,25 @@ class PositionQuizTest {
     }
 
     @Test
+    fun aFailedRecognizerUsesAnAttemptWithItsOwnOutcome() {
+        val q1 = quiz().evaluate(Reply.Failed)
+        assertEquals(Outcome.LISTEN_FAILED, q1.lastVerdict!!.outcome)
+        assertEquals(2, q1.lastVerdict.attemptsLeft)
+        val q3 = q1.evaluate(Reply.Silence).evaluate(Reply.Failed)
+        assertEquals(SkipReason.LISTEN_FAILED, q3.lastVerdict!!.skipReason)
+        assertEquals(0, q3.mistakes)
+    }
+
+    @Test
+    fun timeUpInEnglish() {
+        val q1 = quiz().evaluate(Reply.Silence)
+        assertEquals("Time's up. 2 tries left.", EnglishPhrases.feedback(q1))
+        assertEquals("Time's up. One try left.", EnglishPhrases.feedback(q1.evaluate(Reply.Silence)))
+        assertEquals("Time's up. e4 is white.", EnglishPhrases.feedback(q1.evaluate(Reply.Silence).evaluate(Reply.Silence)))
+        assertEquals("I couldn't listen.", EnglishPhrases.feedback(quiz().evaluate(Reply.Failed)))
+    }
+
+    @Test
     fun aCorrectAnswerResetsTheAttempts() {
         val q = right(quiz().evaluate(Reply.Silence).evaluate(Reply.Silence))
         assertEquals(0, q.failedAttempts)

@@ -9,11 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.core.quiz.Outcome
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.SessionResult
+import org.lcarsng.blindchess.core.quiz.SkipReason
 import org.lcarsng.blindchess.core.quiz.Stage
 
 // What the screens of the quiz show, the same on the phone and on the watch; the layouts are in
@@ -152,8 +154,12 @@ fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean): QuizView {
                     tone = Tone.BAD
                 }
                 Outcome.NOT_UNDERSTOOD -> message = stringResource(R.string.not_understood)
-                Outcome.NO_ANSWER -> message = stringResource(R.string.no_answer)
-                Outcome.SKIPPED -> message = stringResource(R.string.skipped_is, verdict.square.toString(), colour)
+                Outcome.NO_ANSWER -> message = pluralStringResource(R.plurals.time_up_left, verdict.attemptsLeft, verdict.attemptsLeft)
+                Outcome.LISTEN_FAILED -> message = stringResource(R.string.listen_failed)
+                Outcome.SKIPPED -> message = stringResource(
+                    if (verdict.skipReason == SkipReason.NO_ANSWER) R.string.time_up_is else R.string.skipped_is,
+                    verdict.square.toString(), colour,
+                )
             }
         }
         else -> Unit

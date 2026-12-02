@@ -1,6 +1,7 @@
 package org.lcarsng.blindchess.shared
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.quiz.KnightOutcome
@@ -89,7 +90,8 @@ fun knightView(quiz: KnightQuiz, stage: Stage, listening: Boolean): KnightView {
                     }
                 }
                 KnightOutcome.NOT_UNDERSTOOD -> message = stringResource(R.string.not_understood)
-                KnightOutcome.NO_ANSWER -> message = stringResource(R.string.no_answer)
+                KnightOutcome.NO_ANSWER -> message = pluralStringResource(R.plurals.time_up_left, verdict.attemptsLeft, verdict.attemptsLeft)
+                KnightOutcome.LISTEN_FAILED -> message = stringResource(R.string.listen_failed)
                 KnightOutcome.SKIPPED -> message = stringResource(R.string.knight_missed, verdict.missed.joinToString(" "))
             }
         }

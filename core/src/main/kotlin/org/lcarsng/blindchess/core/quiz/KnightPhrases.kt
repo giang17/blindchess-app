@@ -68,9 +68,11 @@ object GermanKnightPhrases : KnightPhrases {
                 }
             }.joinToString(" ")
             KnightOutcome.NOT_UNDERSTOOD -> "Nicht verstanden. Sag ein Feld wie e5, oder $skip."
-            KnightOutcome.NO_ANSWER -> "Ich habe nichts gehört."
+            KnightOutcome.NO_ANSWER -> "Zeit abgelaufen. ${germanTriesLeft(verdict.attemptsLeft)}"
+            KnightOutcome.LISTEN_FAILED -> GERMAN_LISTEN_FAILED
             KnightOutcome.SKIPPED -> when (verdict.skipReason) {
                 SkipReason.PLAYER, null -> "Übersprungen. Verpasst: ${verdict.missed.spoken()}."
+                SkipReason.NO_ANSWER -> "Zeit abgelaufen. Verpasst: ${verdict.missed.spoken()}."
                 else -> "Ich überspringe den Springer auf ${verdict.knight}. Verpasst: ${verdict.missed.spoken()}."
             }
         }
@@ -119,9 +121,11 @@ object EnglishKnightPhrases : KnightPhrases {
                 }
             }.joinToString(" ")
             KnightOutcome.NOT_UNDERSTOOD -> "Sorry, I didn't get that. Say a square like e5, or $skip."
-            KnightOutcome.NO_ANSWER -> "I didn't hear anything."
+            KnightOutcome.NO_ANSWER -> "Time's up. ${englishTriesLeft(verdict.attemptsLeft)}"
+            KnightOutcome.LISTEN_FAILED -> ENGLISH_LISTEN_FAILED
             KnightOutcome.SKIPPED -> when (verdict.skipReason) {
                 SkipReason.PLAYER, null -> "Skipped. Missed: ${verdict.missed.spoken()}."
+                SkipReason.NO_ANSWER -> "Time's up. Missed: ${verdict.missed.spoken()}."
                 else -> "Skipping the knight on ${verdict.knight}. Missed: ${verdict.missed.spoken()}."
             }
         }

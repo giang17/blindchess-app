@@ -44,6 +44,9 @@ sealed interface KnightPress {
  * again asks the current position again, with the squares found so far.
  *
  * Call [run] from one coroutine at a time.
+ *
+ * @param listenTimeout time to think and answer before "time's up": 12 s, longer than the 8 s of
+ *   the colour quiz, since finding a knight square takes thought (user 02.12.2026)
  */
 class KnightSession(
     initial: KnightQuiz,
@@ -53,7 +56,7 @@ class KnightSession(
     private val highscores: HighscoreStore,
     language: Language = Language.GERMAN,
     private val phrases: KnightPhrases = KnightPhrases.of(language),
-    listenTimeout: Duration = 8.seconds,
+    listenTimeout: Duration = 12.seconds,
 ) {
     private val vocabulary = Vocabulary.squares(language)
     private val parser = SquareParser(vocabulary)
@@ -128,6 +131,7 @@ class KnightSession(
             val said: SquareAnswer
             when (answer) {
                 Answer.Silence -> return KnightReply.Silence
+                Answer.Failed -> return KnightReply.Failed
                 is Answer.Spoken -> {
                     said = parser.parse(answer.candidates) ?: return KnightReply.Unrecognized
                     responseTime = answer.responseTime

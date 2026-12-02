@@ -179,6 +179,16 @@ class KnightQuizTest {
     }
 
     @Test
+    fun aFailedRecognizerUsesAnAttemptWithItsOwnOutcome() {
+        val q1 = quiz().evaluate(KnightReply.Failed)
+        assertEquals(KnightOutcome.LISTEN_FAILED, q1.lastVerdict!!.outcome)
+        assertEquals(2, q1.lastVerdict!!.attemptsLeft)
+        assertEquals("Ich konnte nicht zuhören.", GermanKnightPhrases.feedback(q1))
+        val q3 = q1.evaluate(KnightReply.Failed).evaluate(KnightReply.Failed)
+        assertEquals(SkipReason.LISTEN_FAILED, q3.lastVerdict!!.skipReason)
+    }
+
+    @Test
     fun anAnswerResetsTheUnusableAttempts() {
         val q = quiz().evaluate(KnightReply.Silence).evaluate(KnightReply.Silence).say("b3")
             .evaluate(KnightReply.Silence).evaluate(KnightReply.Silence)

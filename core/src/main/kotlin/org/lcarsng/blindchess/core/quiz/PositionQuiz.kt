@@ -11,9 +11,9 @@ import kotlin.time.Duration
  * in [start], so evaluating is free of randomness and a state can be kept, compared and resumed.
  *
  * Rules: a correct or wrong answer and a skip finish the square, and every finished square
- * counts for its round. Not understood / no answer ask the same square again, up to
- * [QuizRules.attemptsPerSquare] times; then the square counts as skipped. The game ends after
- * all rounds or after [QuizRules.maxMistakes] wrong answers. The time bonus is added at the
+ * counts for its round. Not understood / no answer / listening failed ask the same square
+ * again, up to [QuizRules.attemptsPerSquare] times; then the square counts as skipped. The
+ * game ends after all rounds or after [QuizRules.maxMistakes] wrong answers. The time bonus is added at the
  * end, from the average answer time of the correct and wrong answers, but only if the game was
  * played to the end: a game over by mistakes gets no bonus.
  */
@@ -94,6 +94,7 @@ data class PositionQuiz private constructor(
             Reply.Skip -> skip(square, SkipReason.PLAYER)
             Reply.Unrecognized -> retryOrSkip(square, Outcome.NOT_UNDERSTOOD, SkipReason.NOT_UNDERSTOOD)
             Reply.Silence -> retryOrSkip(square, Outcome.NO_ANSWER, SkipReason.NO_ANSWER)
+            Reply.Failed -> retryOrSkip(square, Outcome.LISTEN_FAILED, SkipReason.LISTEN_FAILED)
         }
     }
 

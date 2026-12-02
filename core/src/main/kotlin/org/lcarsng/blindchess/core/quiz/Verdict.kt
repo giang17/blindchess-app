@@ -15,8 +15,11 @@ sealed interface Reply {
     /** Something was heard, but no word of the vocabulary. */
     data object Unrecognized : Reply
 
-    /** Nothing was heard before the timeout (or the recognizer failed). */
+    /** Nothing was heard before the timeout: the time was up. */
     data object Silence : Reply
+
+    /** The recognizer failed; not the player's doing, but it uses an attempt like silence. */
+    data object Failed : Reply
 }
 
 /** Result of one evaluated reply. Only [WRONG] counts as a mistake. */
@@ -25,6 +28,7 @@ enum class Outcome {
     WRONG,
     NOT_UNDERSTOOD,
     NO_ANSWER,
+    LISTEN_FAILED,
     SKIPPED;
 
     /** True if the square is done and the quiz moves on to the next one. */
@@ -41,6 +45,9 @@ enum class SkipReason {
 
     /** The last attempt got no answer and no attempts were left. */
     NO_ANSWER,
+
+    /** Listening failed on the last attempt and no attempts were left. */
+    LISTEN_FAILED,
 }
 
 /**
@@ -48,8 +55,8 @@ enum class SkipReason {
  *
  * @property points points of this reply (without time bonus)
  * @property responseTime only for [Outcome.CORRECT] and [Outcome.WRONG]
- * @property attemptsLeft for [Outcome.NOT_UNDERSTOOD] and [Outcome.NO_ANSWER]: how often the
- *   square is still asked; 0 otherwise
+ * @property attemptsLeft for [Outcome.NOT_UNDERSTOOD], [Outcome.NO_ANSWER] and
+ *   [Outcome.LISTEN_FAILED]: how often the square is still asked; 0 otherwise
  * @property skipReason only for [Outcome.SKIPPED]
  */
 data class Verdict(

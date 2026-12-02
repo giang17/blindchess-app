@@ -28,6 +28,18 @@ interface Phrases {
     }
 }
 
+/**
+ * When the time to listen is up (user 02.12.2026: "time's up" instead of "nothing heard", the
+ * player was only thinking), the tries that are left for this square or knight position.
+ */
+internal fun germanTriesLeft(tries: Int) = if (tries == 1) "Noch ein Versuch." else "Noch $tries Versuche."
+
+internal fun englishTriesLeft(tries: Int) = if (tries == 1) "One try left." else "$tries tries left."
+
+/** The recognizer failed: not the player's doing, so no word about tries. */
+internal const val GERMAN_LISTEN_FAILED = "Ich konnte nicht zuhören."
+internal const val ENGLISH_LISTEN_FAILED = "I couldn't listen."
+
 private fun seconds(locale: Locale, quiz: PositionQuiz): String? =
     quiz.averageAnswerTime?.let { String.format(locale, "%.1f", it.inWholeMilliseconds / 1000.0) }
 
@@ -47,9 +59,11 @@ object GermanPhrases : Phrases {
             Outcome.WRONG -> "Falsch, $square ist ${name(square.color)}."
             Outcome.NOT_UNDERSTOOD ->
                 "Nicht verstanden. Sag ${name(SquareColor.WHITE)} oder ${name(SquareColor.BLACK)}."
-            Outcome.NO_ANSWER -> "Ich habe nichts gehört."
+            Outcome.NO_ANSWER -> "Zeit abgelaufen. ${germanTriesLeft(verdict.attemptsLeft)}"
+            Outcome.LISTEN_FAILED -> GERMAN_LISTEN_FAILED
             Outcome.SKIPPED -> when (verdict.skipReason) {
                 SkipReason.PLAYER, null -> "Übersprungen. $square ist ${name(square.color)}."
+                SkipReason.NO_ANSWER -> "Zeit abgelaufen. $square ist ${name(square.color)}."
                 else -> "Ich überspringe $square. Es ist ${name(square.color)}."
             }
         }
@@ -86,9 +100,11 @@ object EnglishPhrases : Phrases {
             Outcome.WRONG -> "Wrong, $square is ${name(square.color)}."
             Outcome.NOT_UNDERSTOOD ->
                 "Sorry, I didn't get that. Say ${name(SquareColor.WHITE)} or ${name(SquareColor.BLACK)}."
-            Outcome.NO_ANSWER -> "I didn't hear anything."
+            Outcome.NO_ANSWER -> "Time's up. ${englishTriesLeft(verdict.attemptsLeft)}"
+            Outcome.LISTEN_FAILED -> ENGLISH_LISTEN_FAILED
             Outcome.SKIPPED -> when (verdict.skipReason) {
                 SkipReason.PLAYER, null -> "Skipped. $square is ${name(square.color)}."
+                SkipReason.NO_ANSWER -> "Time's up. $square is ${name(square.color)}."
                 else -> "Skipping $square. It is ${name(square.color)}."
             }
         }

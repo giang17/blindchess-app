@@ -25,8 +25,11 @@ internal sealed interface Answer<out B> {
     /** A button or a tap on the board. */
     data class Pressed<B>(val button: B, val responseTime: Duration) : Answer<B>
 
-    /** Nothing was heard before the timeout, or the recognizer failed. */
+    /** Nothing was heard before the timeout. */
     data object Silence : Answer<Nothing>
+
+    /** The recognizer failed (no network, no microphone, an error of the engine). */
+    data object Failed : Answer<Nothing>
 }
 
 /**
@@ -108,7 +111,8 @@ internal class Prompter<B>(
                 Answer.Pressed(raw.button, (raw.atMillis - from).coerceAtLeast(0).milliseconds)
             }
             is Raw.Voice -> when (val heard = raw.heard) {
-                Heard.Silence, is Heard.Failure -> Answer.Silence
+                Heard.Silence -> Answer.Silence
+                is Heard.Failure -> Answer.Failed
                 is Heard.Speech -> {
                     val firstSound = heard.speechStartMillis ?: clock.nowMillis()
                     Answer.Spoken(

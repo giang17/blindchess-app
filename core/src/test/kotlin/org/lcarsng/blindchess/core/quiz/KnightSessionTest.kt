@@ -125,9 +125,27 @@ class KnightSessionTest {
         assertEquals(
             listOf(
                 question,
-                "Ich habe nichts gehört.",
+                "Zeit abgelaufen. Noch 2 Versuche.",
                 "Nicht verstanden. Sag ein Feld wie e5, oder überspringen.",
                 "Ich überspringe den Springer auf a1. Verpasst: b3, c2.",
+            ),
+            s.speaker.spoken.take(4),
+        )
+    }
+
+    @Test
+    fun whenTheTimeIsUpTheTriesLeftAreSaidThenTheMissedSquares() = runTest {
+        val s = Setup(this, oneKnight)
+        s.listener.silent().silent().silent()
+
+        s.session.run()
+
+        assertEquals(
+            listOf(
+                question,
+                "Zeit abgelaufen. Noch 2 Versuche.",
+                "Zeit abgelaufen. Noch ein Versuch.",
+                "Zeit abgelaufen. Verpasst: b3, c2.",
             ),
             s.speaker.spoken.take(4),
         )
@@ -315,13 +333,13 @@ class KnightSessionTest {
         assertEquals(Stage.Asking(a1), s.session.stage.value)
         advanceTimeBy(2_000)
         runCurrent()
-        assertEquals(Stage.Listening(a1, sinceMillis = 2_000, timeout = 8.seconds), s.session.stage.value)
+        assertEquals(Stage.Listening(a1, sinceMillis = 2_000, timeout = 12.seconds), s.session.stage.value)
         advanceTimeBy(3_000)
         runCurrent()
         assertEquals(Stage.Feedback, s.session.stage.value)
         advanceTimeBy(2_000)
         runCurrent()
-        assertEquals(Stage.Listening(a1, sinceMillis = 7_500, timeout = 8.seconds), s.session.stage.value)
+        assertEquals(Stage.Listening(a1, sinceMillis = 7_500, timeout = 12.seconds), s.session.stage.value)
         advanceTimeBy(4_000)
         runCurrent()
         assertEquals(Stage.Feedback, s.session.stage.value)
