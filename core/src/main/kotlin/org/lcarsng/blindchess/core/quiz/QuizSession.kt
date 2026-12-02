@@ -1,25 +1,19 @@
 package org.lcarsng.blindchess.core.quiz
 
-import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.selects.select
 import org.lcarsng.blindchess.core.Clock
 import org.lcarsng.blindchess.core.HighscoreStore
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.core.speech.AnswerParser
 import org.lcarsng.blindchess.core.speech.Command
-import org.lcarsng.blindchess.core.speech.Heard
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.core.speech.Listener
 import org.lcarsng.blindchess.core.speech.Speaker
 import org.lcarsng.blindchess.core.speech.Vocabulary
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -30,16 +24,20 @@ sealed interface Stage {
     /** Not running: before the game, paused, or over. */
     data object Idle : Stage
 
-    /** The question for [square] is being spoken. */
+    /** The question for [square] is being spoken (in the knight quiz: the knight's square). */
     data class Asking(val square: Square) : Stage
 
     /**
      * Waiting for the answer to [square] since [sinceMillis] ([Clock] time, the end of the
-     * question). The listener gives up [timeout] later.
+     * question or, in the knight quiz, of the feedback). The listener gives up [timeout] later.
      */
     data class Listening(val square: Square, val sinceMillis: Long, val timeout: Duration) : Stage
 
-    /** The feedback to the last reply is being spoken; see [PositionQuiz.lastVerdict]. */
+    /**
+     * The feedback to the last reply is being spoken; see [PositionQuiz.lastVerdict] or
+     * [KnightQuiz.lastVerdict]. In the knight quiz, while the position is not done, the player
+     * may answer during it (a tap stops it) and listening follows it.
+     */
     data object Feedback : Stage
 
     /** The game is over and the result is being spoken. */
@@ -65,17 +63,19 @@ data class SessionResult(val quiz: PositionQuiz, val previousBest: Int, val newH
  * also while it is still being spoken, and stops speaking and listening. A [Listener] that
  * never returns ([org.lcarsng.blindchess.core.speech.NoListener]) makes a game by buttons only.
  *
+ * Asking, listening, buttons and the answer time are the [Prompter], shared with [KnightSession].
+ *
  * Call [run] from one coroutine at a time.
  */
 class QuizSession(
     initial: PositionQuiz,
     private val speaker: Speaker,
-    private val listener: Listener,
-    private val clock: Clock,
+    listener: Listener,
+    clock: Clock,
     private val highscores: HighscoreStore,
     private val vocabulary: Vocabulary = Vocabulary.GERMAN,
     private val phrases: Phrases = Phrases.of(vocabulary.language),
-    private val listenTimeout: Duration = 8.seconds,
+    listenTimeout: Duration = 8.seconds,
 ) {
     constructor(
         initial: PositionQuiz,
@@ -88,28 +88,19 @@ class QuizSession(
 
     private val parser = AnswerParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
-
-    /** The latest button press that no question has taken yet. */
-    private val buttons = Channel<Command>(Channel.CONFLATED)
-
-    /** Where the answer to one question came from. */
-    private sealed interface Answer {
-        data class Voice(val heard: Heard) : Answer
-        data class Button(val command: Command, val atMillis: Long) : Answer
-    }
+    private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
+    private val prompter = Prompter<Command>(speaker, listener, clock, listenTimeout, mutableStage)
 
     /**
      * A button was pressed. It answers the question that is being asked right now; a press
      * outside a question (during the feedback, after the game) has no effect.
      */
     fun press(command: Command) {
-        buttons.trySend(command)
+        prompter.press(command)
     }
 
     /** The quiz as it is now, for the user interface. */
     val state: StateFlow<PositionQuiz> = mutableState.asStateFlow()
-
-    private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
 
     /** What the session is doing right now, for the user interface. */
     val stage: StateFlow<Stage> = mutableStage.asStateFlow()
@@ -140,41 +131,17 @@ class QuizSession(
     /** Asks for [square] until there is a reply; "repeat" asks again without using an attempt. */
     private suspend fun ask(square: Square): Reply {
         while (true) {
-            // A press from before this question does not answer it: take it out.
-            buttons.tryReceive()
-
-            var askedAt: Long? = null // end of the question; null while it is still being spoken
-            mutableStage.value = Stage.Asking(square)
-            val answer = coroutineScope {
-                val voice = async {
-                    speaker.speak(phrases.question(square))
-                    askedAt = clock.nowMillis().also {
-                        mutableStage.value = Stage.Listening(square, it, listenTimeout)
-                    }
-                    listener.listen(vocabulary, listenTimeout)
-                }
-                val first = select {
-                    voice.onAwait { Answer.Voice(it) }
-                    buttons.onReceive { Answer.Button(it, clock.nowMillis()) }
-                }
-                voice.cancel() // a press stops speaking and listening
-                first
-            }
-
             val command: Command
             val responseTime: Duration
-            when (answer) {
-                is Answer.Button -> {
-                    command = answer.command
-                    // Pressed before the question ended: no time has passed yet.
-                    responseTime = (answer.atMillis - (askedAt ?: answer.atMillis)).coerceAtLeast(0).milliseconds
+            when (val answer = prompter.ask(phrases.question(square), square, vocabulary)) {
+                Answer.Silence -> return Reply.Silence
+                is Answer.Spoken -> {
+                    command = parser.parse(answer.candidates) ?: return Reply.Unrecognized
+                    responseTime = answer.responseTime
                 }
-                is Answer.Voice -> when (val heard = answer.heard) {
-                    Heard.Silence, is Heard.Failure -> return Reply.Silence
-                    is Heard.Speech -> {
-                        command = parser.parse(heard.candidates.map { it.text }) ?: return Reply.Unrecognized
-                        responseTime = responseTime(checkNotNull(askedAt), heard)
-                    }
+                is Answer.Pressed -> {
+                    command = answer.button
+                    responseTime = answer.responseTime
                 }
             }
             when (command) {
@@ -184,10 +151,5 @@ class QuizSession(
                 Command.BLACK -> return Reply.Color(SquareColor.BLACK, responseTime)
             }
         }
-    }
-
-    private fun responseTime(askedAt: Long, heard: Heard.Speech): Duration {
-        val firstSound = heard.speechStartMillis ?: clock.nowMillis()
-        return (firstSound - askedAt).coerceAtLeast(0).milliseconds
     }
 }

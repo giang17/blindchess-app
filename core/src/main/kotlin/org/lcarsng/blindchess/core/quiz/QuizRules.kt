@@ -7,7 +7,10 @@ import kotlin.time.Duration.Companion.seconds
 data class TimeBonus(val below: Duration, val points: Int)
 
 /**
- * Rules of the position quiz. Rounds, mistake limit and points are the values of the first
+ * Rules of a quiz. `QuizRules()` are the rules of the position quiz, [KNIGHT] those of the
+ * knight quiz, where a "square" of a round is one position of the knight.
+ *
+ * Position quiz: rounds, mistake limit and points are the values of the first
  * version of the app: 3 rounds of 3 squares, game over after 3 wrong answers, +10/-5 points,
  * time bonus 30/20/10.
  *
@@ -52,5 +55,28 @@ data class QuizRules(
     fun bonusFor(averageAnswerTime: Duration?): Int {
         if (averageAnswerTime == null) return 0
         return timeBonus.firstOrNull { averageAnswerTime < it.below }?.points ?: 0
+    }
+
+    companion object {
+        /**
+         * Knight quiz, as in the first version of the app: 3 rounds of 3 knight positions, +15
+         * per square found, -3 per wrong square, game over after 3 wrong squares in the game.
+         * [attemptsPerSquare] counts the answers in a row that were not understood or not heard
+         * for one position; then the position counts as skipped.
+         *
+         * The time bonus is new (user 02.12.2026). PROVISIONAL tiers (3/4/5 s, 30/20/10): the
+         * average time per answer from the end of the spoken text to the first sound; to be set
+         * after measuring how long players take to name a knight square.
+         */
+        val KNIGHT = QuizRules(
+            pointsCorrect = 15,
+            pointsWrong = -3,
+            pointsSkipped = 0,
+            timeBonus = listOf(
+                TimeBonus(3.seconds, 30),
+                TimeBonus(4.seconds, 20),
+                TimeBonus(5.seconds, 10),
+            ),
+        )
     }
 }

@@ -1,5 +1,7 @@
 package org.lcarsng.blindchess.core
 
+import kotlin.math.abs
+
 /** Colour of a square on the board, as the player names it in the position quiz. */
 enum class SquareColor { WHITE, BLACK }
 
@@ -17,6 +19,13 @@ data class Square(val file: Int, val rank: Int) {
     /** a1 is black; neighbours alternate. */
     val color: SquareColor
         get() = if ((file + rank) % 2 == 1) SquareColor.WHITE else SquareColor.BLACK
+
+    /** The squares a knight on this square reaches, in the order of [all] (a1, a2, ..., h8). */
+    fun knightMoves(): List<Square> = all.filter {
+        val df = abs(it.file - file)
+        val dr = abs(it.rank - rank)
+        (df == 1 && dr == 2) || (df == 2 && dr == 1)
+    }
 
     /** Algebraic name, e.g. "e4". */
     override fun toString(): String = "${'a' + file}${rank + 1}"
