@@ -3,6 +3,8 @@
 
     <!-- Runtime permission; the app asks for it before the first quiz. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Debug builds trace the default network (TraceFile.kt); a normal permission. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- No INTERNET permission: online recognition runs in the system's recognition service. -->
 
     <queries>

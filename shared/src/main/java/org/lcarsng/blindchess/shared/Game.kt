@@ -18,8 +18,12 @@ import org.lcarsng.blindchess.core.speech.NoListener
 import org.lcarsng.blindchess.voice.AndroidListener
 import org.lcarsng.blindchess.voice.AudioFocus
 import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
+import org.lcarsng.blindchess.voice.TraceFile
 import org.lcarsng.blindchess.voice.TtsSpeaker
 import org.lcarsng.blindchess.voice.VoiceException
+import org.lcarsng.blindchess.voice.VoiceTrace
+import org.lcarsng.blindchess.voice.traceNetwork
+import java.io.File
 
 /**
  * The game of an app: the session, the engines and the stores. The application object holds it,
@@ -32,6 +36,15 @@ class Game(private val context: Context) {
 
     private val scope = MainScope()
     private val trace = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    init {
+        // Debug builds keep the trace in a file and note the network: a skipped question can be
+        // read after the fact, logcat on the watch reaches back only minutes.
+        if (trace) {
+            VoiceTrace.sink = TraceFile(File(context.filesDir, "voice-trace.log"))::write
+            traceNetwork(context)
+        }
+    }
 
     val settings = SettingsStore(context)
     val highscores = StoredHighscores(context).also { scope.launch { it.sync() } }

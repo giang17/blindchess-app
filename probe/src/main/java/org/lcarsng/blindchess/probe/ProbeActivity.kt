@@ -44,6 +44,7 @@ import org.lcarsng.blindchess.voice.AudioFocus
 import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
 import org.lcarsng.blindchess.voice.TtsSpeaker
 import org.lcarsng.blindchess.voice.VoiceTrace
+import org.lcarsng.blindchess.voice.describeNetwork
 import java.io.File
 import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
@@ -86,6 +87,7 @@ class ProbeActivity : Activity() {
     private val scope = MainScope()
     private var wifi: ConnectivityManager.NetworkCallback? = null
     private var log: File? = null
+    private var appSink: ((String) -> Unit)? = null
     private var speaker: TtsSpeaker? = null
     private var listener: AndroidListener? = null
 
@@ -99,6 +101,7 @@ class ProbeActivity : Activity() {
         out = TextView(this).apply { textSize = 11f; setPadding(24, 48, 24, 48) }
         setContentView(ScrollView(this).apply { addView(out) })
         log = File(filesDir, "probe.log").apply { writeText("") }
+        appSink = VoiceTrace.sink
         VoiceTrace.sink = ::toFile
         if (intent.getBooleanExtra("wifi", true)) holdWifi()
         when (intent.getStringExtra("mode") ?: "info") {
@@ -135,7 +138,7 @@ class ProbeActivity : Activity() {
 
     override fun onDestroy() {
         wifi?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
-        VoiceTrace.sink = null
+        VoiceTrace.sink = appSink   // the app's trace file (debug builds) goes on
         scope.cancel()
         listener?.close()
         speaker?.close()
@@ -161,18 +164,7 @@ class ProbeActivity : Activity() {
     /** Transports and state of the default network, e.g. "BLUETOOTH validated". */
     private fun network(): String {
         val cm = getSystemService(ConnectivityManager::class.java)
-        return describe(cm.getNetworkCapabilities(cm.activeNetwork))
-    }
-
-    private fun describe(caps: NetworkCapabilities?): String {
-        if (caps == null) return "none"
-        val names = listOf(
-            NetworkCapabilities.TRANSPORT_WIFI to "WIFI",
-            NetworkCapabilities.TRANSPORT_BLUETOOTH to "BLUETOOTH",
-            NetworkCapabilities.TRANSPORT_CELLULAR to "CELLULAR",
-        ).filter { caps.hasTransport(it.first) }.map { it.second }
-        val validated = if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) " validated" else " not validated"
-        return names.joinToString("+").ifEmpty { "other" } + validated
+        return describeNetwork(cm.getNetworkCapabilities(cm.activeNetwork))
     }
 
     /** Suspends until the default network is not Wi-Fi (or gone); returns what it is then, null on timeout. */
@@ -181,7 +173,7 @@ class ProbeActivity : Activity() {
         val changed = CompletableDeferred<String>()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) changed.complete(describe(caps))
+                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) changed.complete(describeNetwork(caps))
             }
 
             override fun onLost(network: Network) {
