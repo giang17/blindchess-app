@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,17 +42,29 @@ import org.lcarsng.blindchess.shared.toneColor
 // 2026-12-02_handy-springer-varianten.png in the documentation repository).
 
 @Composable
-fun KnightScreen(view: KnightView, actions: KnightActions = KnightActions()) = Screen {
+fun KnightScreen(view: KnightView, actions: KnightActions = KnightActions()) = Screen(
+    across = { side ->
+        Board(view, actions.tap, Modifier.size(side))
+        Side {
+            TopBar(stringResource(R.string.quiz_knight)) { Pill(stringResource(R.string.pause).uppercase(), onClick = actions.pause) }
+            Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
+            Heading(view)
+            Spacer(Modifier.weight(1f))
+            Buttons(actions)
+        }
+    },
+) {
     TopBar(stringResource(R.string.quiz_knight)) { Pill(stringResource(R.string.pause).uppercase(), onClick = actions.pause) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Figure(stringResource(R.string.round), "${view.round}/${view.rounds}", Modifier.weight(1f))
-        Figure(stringResource(R.string.points), "${view.points}", Modifier.weight(1f))
-        Figure(stringResource(R.string.mistakes), "${view.mistakes}/${view.maxMistakes}", Modifier.weight(1f))
-    }
+    Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
     Heading(view)
     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
         Board(view, actions.tap, Modifier.fillMaxWidth())
     }
+    Buttons(actions)
+}
+
+@Composable
+private fun Buttons(actions: KnightActions) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WidePill(stringResource(R.string.repeat).uppercase(), Modifier.weight(1f), height = 60.dp, size = 26.sp, onClick = actions.repeat)
         WidePill(stringResource(R.string.skip).uppercase(), Modifier.weight(1f), height = 60.dp, size = 26.sp, onClick = actions.skip)

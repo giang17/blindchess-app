@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -54,12 +56,41 @@ import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.WidePill
 import org.lcarsng.blindchess.shared.toneColor
 
+/**
+ * A screen: upright one column ([content]); across ([across], when given) a row, with a square
+ * on the left as high as the screen ([side]) and a column on the right, like the calendar ring
+ * clock on its phone (user 02.12.2026).
+ */
 @Composable
-internal fun Screen(content: @Composable ColumnScope.() -> Unit) {
-    Column(
+internal fun Screen(
+    across: (@Composable RowScope.(side: Dp) -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(
         Modifier.fillMaxSize().background(LocalQuizColors.current.outer).safeDrawingPadding().padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) { content() }
+    ) {
+        val side = maxHeight
+        if (across != null && maxWidth > side) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { across(side) }
+        } else {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+        }
+    }
+}
+
+/** The column on the right of a screen across. */
+@Composable
+internal fun RowScope.Side(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+
+/** Round, points and mistakes of a game in three boxes. */
+@Composable
+internal fun Counts(round: Int, rounds: Int, points: Int, mistakes: Int, maxMistakes: Int) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Figure(stringResource(R.string.round), "$round/$rounds", Modifier.weight(1f))
+        Figure(stringResource(R.string.points), "$points", Modifier.weight(1f))
+        Figure(stringResource(R.string.mistakes), "$mistakes/$maxMistakes", Modifier.weight(1f))
+    }
 }
 
 @Composable
@@ -75,34 +106,50 @@ internal fun TopBar(title: String = stringResource(R.string.quiz_square_colour),
 // figures of A, matrix 2026-12-02_handy-quiz-varianten.png in the documentation repository) -----
 
 @Composable
-fun QuizScreen(view: QuizView, actions: QuizActions = QuizActions()) = Screen {
-    val colors = LocalQuizColors.current
+fun QuizScreen(view: QuizView, actions: QuizActions = QuizActions()) = Screen(
+    across = { side ->
+        Group(Modifier.size(side)) { Ring(view, Modifier.fillMaxSize(0.94f).aspectRatio(1f)) }
+        Side {
+            TopBar { Pill(stringResource(R.string.pause).uppercase(), onClick = actions.pause) }
+            Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
+            Spacer(Modifier.weight(1f))
+            Answers(actions)
+        }
+    },
+) {
     TopBar { Pill(stringResource(R.string.pause).uppercase(), onClick = actions.pause) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Figure(stringResource(R.string.round), "${view.round}/${view.rounds}", Modifier.weight(1f))
-        Figure(stringResource(R.string.points), "${view.points}", Modifier.weight(1f))
-        Figure(stringResource(R.string.mistakes), "${view.mistakes}/${view.maxMistakes}", Modifier.weight(1f))
-    }
-    Group(Modifier.fillMaxWidth().weight(1f)) {
-        Box(Modifier.fillMaxWidth(0.86f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val width = 10.dp.toPx()
-                val inset = width / 2
-                val arc = Size(size.width - width, size.height - width)
-                drawArc(colors.line, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(width))
-                val ring = when (view.tone) {
-                    Tone.GOOD -> colors.good
-                    Tone.BAD -> colors.bad
-                    Tone.NEUTRAL -> colors.accent
-                }
-                drawArc(ring, -90f, 360f * view.listenLeft, false, Offset(inset, inset), arc, style = Stroke(width, cap = StrokeCap.Round))
+    Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
+    Group(Modifier.fillMaxWidth().weight(1f)) { Ring(view, Modifier.fillMaxWidth(0.86f).aspectRatio(1f)) }
+    Answers(actions)
+}
+
+/** The square and the message inside a ring that shows the time left to listen. */
+@Composable
+private fun Ring(view: QuizView, modifier: Modifier) {
+    val colors = LocalQuizColors.current
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val width = 10.dp.toPx()
+            val inset = width / 2
+            val arc = Size(size.width - width, size.height - width)
+            drawArc(colors.line, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(width))
+            val ring = when (view.tone) {
+                Tone.GOOD -> colors.good
+                Tone.BAD -> colors.bad
+                Tone.NEUTRAL -> colors.accent
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Label(view.square, 150.sp, weight = FontWeight.SemiBold)
-                Label(view.message.uppercase(), 24.sp, toneColor(view.tone))
-            }
+            drawArc(ring, -90f, 360f * view.listenLeft, false, Offset(inset, inset), arc, style = Stroke(width, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(view.square, 150.sp, weight = FontWeight.SemiBold)
+            Label(view.message.uppercase(), 24.sp, toneColor(view.tone))
         }
     }
+}
+
+/** White and black, below them repeat and skip. */
+@Composable
+private fun Answers(actions: QuizActions) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WidePill(stringResource(R.string.white).uppercase(), Modifier.weight(1f), height = 76.dp, size = 34.sp, onClick = actions.white)
         WidePill(stringResource(R.string.black).uppercase(), Modifier.weight(1f), height = 76.dp, size = 34.sp, onClick = actions.black)
@@ -127,24 +174,67 @@ internal fun Figure(label: String, value: String, modifier: Modifier = Modifier)
 // as bars below (user 02.12.2026: variant B of the matrix 2026-12-02_handy-auswahl-varianten.png
 // in the documentation repository; before: one quiz, variant C of 2026-12-02_handy-start-varianten.png)
 
+/**
+ * Across, the large start on the left and the other quizzes and the settings on the right. After
+ * a game, its score above the start and its figures on the right (user 02.12.2026: variant A of the
+ * matrix 2026-12-02_handy-quer-ende-varianten.png in the documentation repository).
+ */
 @Composable
-fun StartScreen(page: StartPage, actions: StartPageActions = StartPageActions()) = Screen {
-    val colors = LocalQuizColors.current
+fun StartScreen(page: StartPage, actions: StartPageActions = StartPageActions()) = Screen(
+    across = { side ->
+        val first = page.entries.first()
+        Column(Modifier.width(side).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            first.end?.let { Score(first, it) }
+            StartArea(first, actions, Modifier.fillMaxWidth().weight(1f))
+            if (first.resumable) NewGame(first, actions)
+        }
+        Side {
+            StartTitle()
+            first.end?.let { EndFigures(first, it) }
+            Problem(page)
+            Others(page, actions)
+            Spacer(Modifier.weight(1f))
+            SettingsGroup(page.listen, actions.listen)
+        }
+    },
+) {
     val first = page.entries.first()
-    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Label(stringResource(R.string.choose_quiz).uppercase(), 24.sp, colors.accent)
-    }
+    StartTitle()
     // After a game: its result on top, the large area starts the next one.
-    first.end?.let { Result(first, it) }
-    page.problem?.let { Label(it, 18.sp, colors.bad, modifier = Modifier.fillMaxWidth()) }
+    first.end?.let {
+        Score(first, it)
+        EndFigures(first, it)
+    }
+    Problem(page)
+    StartArea(first, actions, Modifier.fillMaxWidth().weight(1f))
+    if (first.resumable) NewGame(first, actions)
+    Others(page, actions)
+    SettingsGroup(page.listen, actions.listen)
+}
+
+@Composable
+private fun StartTitle() {
+    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label(stringResource(R.string.choose_quiz).uppercase(), 24.sp, LocalQuizColors.current.accent)
+    }
+}
+
+@Composable
+private fun Problem(page: StartPage) {
+    page.problem?.let { Label(it, 18.sp, LocalQuizColors.current.bad, modifier = Modifier.fillMaxWidth()) }
+}
+
+/** The quiz played last as a large area: start, resume or again. */
+@Composable
+private fun StartArea(first: QuizEntry, actions: StartPageActions, modifier: Modifier) {
+    val colors = LocalQuizColors.current
     val main = when {
         first.resumable -> R.string.resume
         first.end != null -> R.string.again
         else -> R.string.start
     }
     Box(
-        Modifier.fillMaxWidth().weight(1f).clip(BoxShape).background(colors.accent)
-            .clickable(role = Role.Button) { actions.play(first.kind) },
+        modifier.clip(BoxShape).background(colors.accent).clickable(role = Role.Button) { actions.play(first.kind) },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -157,12 +247,15 @@ fun StartScreen(page: StartPage, actions: StartPageActions = StartPageActions())
             )
         }
     }
-    if (first.resumable) {
-        WidePill(stringResource(R.string.new_game).uppercase(), height = 60.dp, size = 26.sp) { actions.newGame(first.kind) }
-    }
-    page.entries.drop(1).forEach { entry -> QuizBar(entry) { actions.play(entry.kind) } }
-    SettingsGroup(page.listen, actions.listen)
 }
+
+@Composable
+private fun NewGame(first: QuizEntry, actions: StartPageActions) =
+    WidePill(stringResource(R.string.new_game).uppercase(), height = 60.dp, size = 26.sp) { actions.newGame(first.kind) }
+
+@Composable
+private fun Others(page: StartPage, actions: StartPageActions) =
+    page.entries.drop(1).forEach { entry -> QuizBar(entry) { actions.play(entry.kind) } }
 
 /** A quiz as an outlined bar: symbol, name and its last game, highscore on the right. */
 @Composable
@@ -216,7 +309,7 @@ internal fun KnightGlyph(size: TextUnit, color: Color) =
  * 2026-12-02_handy-ende-varianten.png in the documentation repository).
  */
 @Composable
-private fun Result(entry: QuizEntry, end: EndView) {
+private fun Score(entry: QuizEntry, end: EndView) {
     val colors = LocalQuizColors.current
     val title = stringResource(if (end.gameOver) R.string.result_game_over else R.string.result_finished)
     Group(Modifier.fillMaxWidth(), pad = 10.dp) {
@@ -228,6 +321,11 @@ private fun Result(entry: QuizEntry, end: EndView) {
             Label("${end.score}", 84.sp, weight = FontWeight.SemiBold)
         }
     }
+}
+
+/** Highscore, correct answers, mistakes and bonus of the game just ended. */
+@Composable
+private fun EndFigures(entry: QuizEntry, end: EndView) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Figure(stringResource(R.string.highscore), "${entry.highscore}", Modifier.weight(1f))
         Figure(stringResource(R.string.result_correct), "${end.correct}", Modifier.weight(1f))
