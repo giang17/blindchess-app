@@ -180,6 +180,7 @@ private fun Themed(palette: String? = null, content: @Composable () -> Unit) {
 /** A screen with made-up content, for screenshots. */
 @Composable
 private fun DemoScreen(demo: String) {
+    if (demo.startsWith("knight-")) return org.lcarsng.blindchess.phone.ui.KnightDemoScreen(demo.removePrefix("knight-"))
     if (demo.startsWith("select-")) {
         SelectDemo(demo.removePrefix("select-"))
         return

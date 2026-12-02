@@ -216,6 +216,7 @@ private fun Themed(content: @Composable () -> Unit) {
 /** A screen with made-up content, for screenshots. */
 @Composable
 private fun DemoScreen(demo: String) {
+    if (demo.startsWith("knight-")) return WatchKnightDemoScreen(demo.removePrefix("knight-"))
     if (demo.startsWith("select-")) {
         WatchSelectDemo(demo.removePrefix("select-"))
         return
