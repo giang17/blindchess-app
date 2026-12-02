@@ -1,36 +1,3 @@
 <resources>
     <string name="app_name">Blind Chess</string>
-    <string name="start">Start</string>
-    <string name="resume">Resume</string>
-    <string name="pause">Pause</string>
-    <string name="new_game">New game</string>
-    <string name="microphone_needed">The quiz needs the microphone to hear your answers.</string>
-    <string name="voice_error">Speech is not available: %1$s</string>
-    <string name="quiz_square_colour">Square colour</string>
-    <string name="round">Round</string>
-    <string name="points">Points</string>
-    <string name="mistakes">Mistakes</string>
-    <string name="white">White</string>
-    <string name="black">Black</string>
-    <string name="repeat">Repeat</string>
-    <string name="skip">Skip</string>
-    <string name="listening">Listening …</string>
-    <string name="wrong_is">Wrong · %1$s is %2$s</string>
-    <string name="highscore">High score</string>
-    <string name="setting_language">Language</string>
-    <string name="language_system">System</string>
-    <string name="setting_answers">Answers</string>
-    <string name="answers_voice">Voice and buttons</string>
-    <string name="answers_buttons">Buttons only</string>
-    <string name="asking">…</string>
-    <string name="answer_now">Your answer?</string>
-    <string name="correct">Correct</string>
-    <string name="not_understood">Not understood</string>
-    <string name="no_answer">Nothing heard</string>
-    <string name="skipped_is">Skipped · %1$s is %2$s</string>
-    <string name="paused_at">Paused · %1$d points</string>
-    <string name="finished_with">Finished · %1$d points</string>
-    <string name="finished_bonus">Finished · %1$d points, bonus %2$d</string>
-    <string name="game_over_with">Game over · %1$d points</string>
-    <string name="new_highscore">New high score</string>
 </resources>

@@ -1,14 +1,13 @@
-package org.lcarsng.blindchess.phone
+package org.lcarsng.blindchess.shared
 
-import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.QuizSession
@@ -22,14 +21,9 @@ import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
 import org.lcarsng.blindchess.voice.TtsSpeaker
 import org.lcarsng.blindchess.voice.VoiceException
 
-/** Everything is wired by hand here; the app object lives as long as the process. */
-class BlindChessApp : Application() {
-    val game by lazy { Game(this) }
-}
-
 /**
- * The game of the phone app: the session, the engines and the stores. It outlives the screen,
- * so turning the phone does not end a game.
+ * The game of an app: the session, the engines and the stores. The application object holds it,
+ * so it outlives the screen and a new activity does not end a game.
  *
  * The quiz runs as one coroutine. [pause] cancels it; the state stays in the session and [play]
  * asks the current square again.
@@ -47,20 +41,21 @@ class Game(private val context: Context) {
     private val focus = AudioFocus(context, trace = trace)
     private var job: Job? = null
 
+    private val mutableSession = MutableStateFlow<QuizSession?>(null)
+    private val mutablePlaying = MutableStateFlow(false)
+    private val mutableResult = MutableStateFlow<SessionResult?>(null)
+
     /** The game in progress or the last one; null before the first. */
-    var session by mutableStateOf<QuizSession?>(null)
-        private set
+    val session: StateFlow<QuizSession?> = mutableSession.asStateFlow()
 
     /** True while the quiz is speaking or listening. */
-    var playing by mutableStateOf(false)
-        private set
+    val playing: StateFlow<Boolean> = mutablePlaying.asStateFlow()
 
     /** Result of the last finished game. */
-    var result by mutableStateOf<SessionResult?>(null)
-        private set
+    val result: StateFlow<SessionResult?> = mutableResult.asStateFlow()
 
     /** Why speech does not work, to show to the player. */
-    var problem by mutableStateOf<String?>(null)
+    val problem = MutableStateFlow<String?>(null)
 
     private fun speaker(language: Language) =
         speakers.getOrPut(language) { TtsSpeaker(context, language, trace = trace) }
@@ -79,29 +74,29 @@ class Game(private val context: Context) {
     /** Starts a new game, or resumes the one that was paused. [listen] false: buttons only. */
     fun play(language: Language, listen: Boolean) {
         if (job != null) return
-        problem = null
-        val current = session?.takeUnless { it.state.value.isFinished }
+        problem.value = null
+        val current = session.value?.takeUnless { it.state.value.isFinished }
             ?: QuizSession(
                 PositionQuiz.start(), speaker(language), if (listen) listener else NoListener,
                 ElapsedRealtimeClock, highscores, language,
             ).also {
-                session = it
-                result = null
+                mutableSession.value = it
+                mutableResult.value = null
             }
         // Lazy, so `job` is set before the coroutine can end.
         val started = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 // Music pauses for the game and comes back when it ends or is paused.
-                result = focus.hold { current.run() }
+                mutableResult.value = focus.hold { current.run() }
             } catch (e: VoiceException) {
-                problem = e.message
+                problem.value = e.message
             } finally {
                 job = null
-                playing = false
+                mutablePlaying.value = false
             }
         }
         job = started
-        playing = true
+        mutablePlaying.value = true
         started.start()
     }
 
@@ -112,11 +107,11 @@ class Game(private val context: Context) {
     /** Drops a paused game. */
     fun newGame() {
         if (job != null) return
-        session = null
-        result = null
+        mutableSession.value = null
+        mutableResult.value = null
     }
 
     fun press(command: Command) {
-        session?.press(command)
+        session.value?.press(command)
     }
 }

@@ -1,36 +1,3 @@
 <resources>
     <string name="app_name">Blindschach</string>
-    <string name="start">Start</string>
-    <string name="resume">Weiter</string>
-    <string name="pause">Pause</string>
-    <string name="new_game">Neues Spiel</string>
-    <string name="microphone_needed">Das Quiz braucht das Mikrofon, um die Antworten zu hören.</string>
-    <string name="voice_error">Sprache ist nicht verfügbar: %1$s</string>
-    <string name="quiz_square_colour">Feldfarbe</string>
-    <string name="round">Runde</string>
-    <string name="points">Punkte</string>
-    <string name="mistakes">Fehler</string>
-    <string name="white">Weiß</string>
-    <string name="black">Schwarz</string>
-    <string name="repeat">Wiederholen</string>
-    <string name="skip">Überspringen</string>
-    <string name="listening">Ich höre …</string>
-    <string name="wrong_is">Falsch · %1$s ist %2$s</string>
-    <string name="highscore">Highscore</string>
-    <string name="setting_language">Sprache</string>
-    <string name="language_system">System</string>
-    <string name="setting_answers">Antworten</string>
-    <string name="answers_voice">Sprache und Tasten</string>
-    <string name="answers_buttons">Nur Tasten</string>
-    <string name="asking">…</string>
-    <string name="answer_now">Deine Antwort?</string>
-    <string name="correct">Richtig</string>
-    <string name="not_understood">Nicht verstanden</string>
-    <string name="no_answer">Nichts gehört</string>
-    <string name="skipped_is">Übersprungen · %1$s ist %2$s</string>
-    <string name="paused_at">Pause · %1$d Punkte</string>
-    <string name="finished_with">Beendet · %1$d Punkte</string>
-    <string name="finished_bonus">Beendet · %1$d Punkte, Bonus %2$d</string>
-    <string name="game_over_with">Spiel vorbei · %1$d Punkte</string>
-    <string name="new_highscore">Neuer Highscore</string>
 </resources>

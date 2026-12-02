@@ -1,4 +1,4 @@
-package org.lcarsng.blindchess.phone.ui
+package org.lcarsng.blindchess.shared
 
 import android.content.Context
 import android.content.res.Configuration
@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.lcarsng.blindchess.phone.R
 
 /** Antonio (SIL Open Font License 1.1, see OFL-Antonio.txt in this module). */
 val Antonio = FontFamily(
@@ -37,7 +36,7 @@ val Antonio = FontFamily(
 )
 
 /**
- * Colours of the phone app: card = boxes and buttons, outer = screen around the boxes, line =
+ * Colours of the apps: card = boxes and buttons, outer = screen around the boxes, line =
  * frames, accent = figures and buttons. Taken from the wallpaper (Material You), light or dark
  * like the system.
  */
@@ -91,11 +90,11 @@ data class QuizColors(
 
 val LocalQuizColors = staticCompositionLocalOf<QuizColors> { error("no QuizColors") }
 
-internal val BoxShape = RoundedCornerShape(10.dp)
+val BoxShape = RoundedCornerShape(10.dp)
 
 /** A framed box. */
 @Composable
-internal fun Group(
+fun Group(
     modifier: Modifier = Modifier,
     fill: Color = LocalQuizColors.current.card,
     pad: Dp = 12.dp,
@@ -114,14 +113,14 @@ internal fun Group(
 
 /** Text in Antonio; labels are set in capitals by the caller. */
 @Composable
-internal fun Label(
+fun Label(
     text: String,
     size: TextUnit,
     color: Color = LocalQuizColors.current.text,
     weight: FontWeight = FontWeight.Normal,
     modifier: Modifier = Modifier,
 ) {
-    Text(
+    BasicText(
         text,
         modifier = modifier,
         style = TextStyle(
@@ -133,7 +132,7 @@ internal fun Label(
 
 /** A button of the bars: outlined, or filled when [filled]. */
 @Composable
-internal fun Pill(
+fun Pill(
     text: String,
     modifier: Modifier = Modifier,
     filled: Boolean = false,
@@ -159,5 +158,5 @@ internal fun Pill(
 
 /** A button as wide as its place. */
 @Composable
-internal fun WidePill(text: String, modifier: Modifier = Modifier, filled: Boolean = false, height: Dp = 44.dp, size: TextUnit = 20.sp, onClick: () -> Unit) =
+fun WidePill(text: String, modifier: Modifier = Modifier, filled: Boolean = false, height: Dp = 44.dp, size: TextUnit = 20.sp, onClick: () -> Unit) =
     Pill(text, modifier.fillMaxWidth(), filled, height, size, onClick)

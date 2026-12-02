@@ -1,4 +1,4 @@
-package org.lcarsng.blindchess.phone
+package org.lcarsng.blindchess.shared
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey

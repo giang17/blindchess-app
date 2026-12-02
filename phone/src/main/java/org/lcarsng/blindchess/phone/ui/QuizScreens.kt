@@ -29,48 +29,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.speech.Language
-import org.lcarsng.blindchess.phone.R
-
-/** What the quiz is doing right now. */
-enum class Phase { SPEAKING, LISTENING, FEEDBACK, PAUSED, FINISHED }
-
-/** Colour of a message and of the ring. */
-enum class Tone { NEUTRAL, GOOD, BAD }
-
-/**
- * What the quiz screen shows: built from the session while playing, made up for design
- * comparisons.
- *
- * @property listenLeft share of the listening time that is left, 1..0
- */
-data class QuizView(
-    val square: String,
-    val round: Int,
-    val rounds: Int,
-    val points: Int,
-    val mistakes: Int,
-    val maxMistakes: Int,
-    val phase: Phase,
-    val message: String,
-    val tone: Tone = Tone.NEUTRAL,
-    val listenLeft: Float = 1f,
-)
-
-/** What the buttons of the quiz screen do. */
-class QuizActions(
-    val white: () -> Unit = {},
-    val black: () -> Unit = {},
-    val repeat: () -> Unit = {},
-    val skip: () -> Unit = {},
-    val pause: () -> Unit = {},
-)
-
-@Composable
-private fun tone(tone: Tone): Color = when (tone) {
-    Tone.NEUTRAL -> LocalQuizColors.current.dim
-    Tone.GOOD -> LocalQuizColors.current.good
-    Tone.BAD -> LocalQuizColors.current.bad
-}
+import org.lcarsng.blindchess.shared.Group
+import org.lcarsng.blindchess.shared.Label
+import org.lcarsng.blindchess.shared.LocalQuizColors
+import org.lcarsng.blindchess.shared.Pill
+import org.lcarsng.blindchess.shared.QuizActions
+import org.lcarsng.blindchess.shared.QuizView
+import org.lcarsng.blindchess.shared.R
+import org.lcarsng.blindchess.shared.StartActions
+import org.lcarsng.blindchess.shared.StartView
+import org.lcarsng.blindchess.shared.Tone
+import org.lcarsng.blindchess.shared.WidePill
+import org.lcarsng.blindchess.shared.toneColor
 
 @Composable
 private fun Screen(content: @Composable ColumnScope.() -> Unit) {
@@ -117,7 +87,7 @@ fun QuizScreen(view: QuizView, actions: QuizActions = QuizActions()) = Screen {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Label(view.square, 150.sp, weight = FontWeight.SemiBold)
-                Label(view.message.uppercase(), 24.sp, tone(view.tone))
+                Label(view.message.uppercase(), 24.sp, toneColor(view.tone))
             }
         }
     }
@@ -143,30 +113,6 @@ private fun Figure(label: String, value: String, modifier: Modifier = Modifier) 
 
 // --- Start: highscore, last game, settings, start ------------------------------------------------
 
-/**
- * What the start screen shows.
- *
- * @property lastGame summary of the game that just ended or is paused; null if there is none
- * @property resumable a game is paused
- * @property language chosen language of the quiz; null follows the system
- */
-data class StartView(
-    val highscore: Int,
-    val lastGame: String? = null,
-    val lastGameTone: Tone = Tone.NEUTRAL,
-    val resumable: Boolean = false,
-    val language: Language? = null,
-    val listen: Boolean = true,
-    val problem: String? = null,
-)
-
-class StartActions(
-    val play: () -> Unit = {},
-    val newGame: () -> Unit = {},
-    val language: (Language?) -> Unit = {},
-    val listen: (Boolean) -> Unit = {},
-)
-
 @Composable
 fun StartScreen(view: StartView, actions: StartActions = StartActions()) = Screen {
     val colors = LocalQuizColors.current
@@ -175,7 +121,7 @@ fun StartScreen(view: StartView, actions: StartActions = StartActions()) = Scree
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Label(stringResource(R.string.highscore).uppercase(), 20.sp, colors.dim)
             Label("${view.highscore}", 150.sp, weight = FontWeight.SemiBold)
-            view.lastGame?.let { Label(it.uppercase(), 24.sp, tone(view.lastGameTone)) }
+            view.lastGame?.let { Label(it.uppercase(), 24.sp, toneColor(view.lastGameTone)) }
             view.problem?.let { Label(it, 18.sp, colors.bad) }
         }
     }
