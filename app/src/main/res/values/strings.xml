@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Blind Chess</string>
+    <string name="tile_description">High score and a start of the game</string>
 </resources>

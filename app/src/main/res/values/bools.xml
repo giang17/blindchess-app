@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tile needs Wear OS 7 (API 37): Glance Wear answers no request of an older tile host
+         (measured with the Calendar Ring Clock, 29.11.2026). -->
+    <bool name="quiz_tile_enabled">false</bool>
+</resources>

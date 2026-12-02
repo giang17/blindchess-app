@@ -25,7 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import org.lcarsng.blindchess.app.tile.QuizTile
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.shared.Game
 import org.lcarsng.blindchess.shared.LocalQuizColors
@@ -37,6 +41,7 @@ import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Settings
 import org.lcarsng.blindchess.shared.StartActions
 import org.lcarsng.blindchess.shared.StartView
+import org.lcarsng.blindchess.shared.StoredHighscores
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.lastGame
 import org.lcarsng.blindchess.shared.quizView
@@ -44,6 +49,16 @@ import org.lcarsng.blindchess.shared.quizView
 /** Everything is wired by hand here; the app object lives as long as the process. */
 class BlindChessWatchApp : Application() {
     val game by lazy { Game(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // The tile shows the highscore: draw it again when it changes (here or from the phone).
+        MainScope().launch {
+            StoredHighscores(this@BlindChessWatchApp).best.distinctUntilChanged().drop(1).collect {
+                QuizTile.requestUpdate(this@BlindChessWatchApp)
+            }
+        }
+    }
 }
 
 /**
@@ -51,6 +66,11 @@ class BlindChessWatchApp : Application() {
  * ([Game]). The back gesture pauses a game and leaves the settings page.
  */
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        /** Start the game right away (from the tile). */
+        const val EXTRA_PLAY = "play"
+    }
 
     private val game get() = (application as BlindChessWatchApp).game
     private var settings = Settings()
@@ -83,6 +103,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent { Themed { App() } }
+        // From the tile: start (or resume) at once.
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_PLAY, false)) play()
     }
 
     override fun onStop() {

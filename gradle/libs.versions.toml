@@ -11,6 +11,9 @@ coroutines = "1.10.2"
 datastore = "1.2.1"
 # Same as the Calendar Ring Clock (Data Layer between phone and watch).
 playServicesWearable = "20.0.1"
+# Tile of the watch (Glance Wear with Remote Compose, alpha), same as the Calendar Ring Clock.
+glanceWear = "1.0.0-alpha23"
+remoteCompose = "1.0.0-alpha24"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -25,6 +28,10 @@ activity-compose = { group = "androidx.activity", name = "activity-compose", ver
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core" }
 datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
+glance-wear = { group = "androidx.glance.wear", name = "wear", version.ref = "glanceWear" }
+glance-wear-core = { group = "androidx.glance.wear", name = "wear-core", version.ref = "glanceWear" }
+remote-core = { group = "androidx.compose.remote", name = "remote-core", version.ref = "remoteCompose" }
+remote-creation-compose = { group = "androidx.compose.remote", name = "remote-creation-compose", version.ref = "remoteCompose" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }

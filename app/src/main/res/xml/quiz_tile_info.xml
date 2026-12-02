@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tile: highscore and a start. -->
+<wearwidget-provider
+    label="@string/app_name"
+    description="@string/tile_description"
+    icon="@mipmap/ic_launcher"
+    preferredType="LARGE">
+    <container type="LARGE" previewImage="@mipmap/ic_launcher" />
+</wearwidget-provider>

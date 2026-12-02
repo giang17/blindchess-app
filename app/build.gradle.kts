@@ -43,6 +43,11 @@ dependencies {
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
     debugImplementation(libs.ui.tooling)
+    // Tile: highscore and a start (Glance Wear with Remote Compose, alpha).
+    implementation(libs.glance.wear)
+    implementation(libs.glance.wear.core)
+    implementation(libs.remote.core)
+    implementation(libs.remote.creation.compose)
     // Measuring tool for TTS and speech recognition (phase 0), debug builds only.
     debugImplementation(project(":probe"))
 }
