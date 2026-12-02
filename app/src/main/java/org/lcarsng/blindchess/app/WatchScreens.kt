@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Pill
@@ -93,14 +92,6 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions()) = Watch {
 // 02.12.2026: variant C of the matrix 2026-12-02_uhr-start-varianten.png in the documentation
 // repository) ------------------------------------------------------------------------------------
 
-/** The value of the language setting and the next one a tap moves on to. */
-@Composable
-private fun languageSetting(view: StartView): Pair<String, Language?> = when (view.language) {
-    null -> stringResource(R.string.language_system) to Language.GERMAN
-    Language.GERMAN -> "Deutsch" to Language.ENGLISH
-    Language.ENGLISH -> "English" to null
-}
-
 /** A large filled button, found without looking. */
 @Composable
 private fun BigButton(text: String, modifier: Modifier, onClick: () -> Unit) {
@@ -146,9 +137,6 @@ fun WatchSettings(view: StartView, actions: StartActions = StartActions()) = Wat
     val colors = LocalQuizColors.current
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Label(stringResource(R.string.settings).uppercase(), 13.sp, colors.accent)
-        Label(stringResource(R.string.setting_language).uppercase(), 11.sp, colors.dim)
-        val (language, next) = languageSetting(view)
-        Pill(language.uppercase(), Modifier.width(d * 0.66f), height = 40.dp, size = 17.sp) { actions.language(next) }
         Label(stringResource(R.string.setting_answers).uppercase(), 11.sp, colors.dim)
         Pill(
             stringResource(if (view.listen) R.string.answers_voice else R.string.answers_buttons).uppercase(),

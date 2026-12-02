@@ -16,8 +16,6 @@
     <string name="listening">Ich höre …</string>
     <string name="wrong_is">Falsch · %1$s ist %2$s</string>
     <string name="highscore">Highscore</string>
-    <string name="setting_language">Sprache</string>
-    <string name="language_system">System</string>
     <string name="setting_answers">Antworten</string>
     <string name="answers_voice">Sprache und Tasten</string>
     <string name="answers_buttons">Nur Tasten</string>

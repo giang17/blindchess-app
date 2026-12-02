@@ -135,14 +135,12 @@ class MainActivity : ComponentActivity() {
                     lastGame = lastGame(quiz, result),
                     lastGameTone = if (result?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
                     resumable = quiz != null && !quiz.isFinished,
-                    language = chosen.language,
                     listen = chosen.listen,
                     problem = problem?.let { stringResource(R.string.voice_error, it) },
                 ),
                 StartActions(
                     play = ::play,
                     newGame = game::newGame,
-                    language = { lifecycleScope.launch { game.settings.setLanguage(it) } },
                     listen = { lifecycleScope.launch { game.settings.setListen(it) } },
                 ),
                 // After a game: its result on top, the large button starts the next one.

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -16,31 +15,27 @@ import java.util.Locale
 private val Context.store by preferencesDataStore("blindchess")
 
 private val HIGHSCORE = intPreferencesKey("position_highscore")
-private val LANGUAGE = stringPreferencesKey("language")
 private val LISTEN = booleanPreferencesKey("listen")
 
 /**
  * Settings of the quiz.
  *
- * @property language language of questions and answers; null follows the system
  * @property listen listen for spoken answers; false: answers by button only
  */
-data class Settings(val language: Language? = null, val listen: Boolean = true) {
-    /** The language to play in: the chosen one, else German on a German system, else English. */
+data class Settings(val listen: Boolean = true) {
+    /**
+     * The language to play in, from the system (user 02.12.2026: no choice in the app): German on
+     * a German system, else English.
+     */
     fun languageFor(locale: Locale = Locale.getDefault()): Language =
-        language ?: if (locale.language == "de") Language.GERMAN else Language.ENGLISH
+        if (locale.language == "de") Language.GERMAN else Language.ENGLISH
 }
 
 class SettingsStore(private val context: Context) {
     val settings: Flow<Settings> = context.store.data.map { prefs ->
         Settings(
-            language = Language.entries.firstOrNull { it.tag == prefs[LANGUAGE] },
             listen = prefs[LISTEN] ?: true,
         )
-    }
-
-    suspend fun setLanguage(language: Language?) {
-        context.store.edit { if (language == null) it.remove(LANGUAGE) else it[LANGUAGE] = language.tag }
     }
 
     suspend fun setListen(listen: Boolean) {

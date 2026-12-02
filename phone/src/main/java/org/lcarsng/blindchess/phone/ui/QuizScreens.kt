@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.shared.BoxShape
 import org.lcarsng.blindchess.shared.EndView
 import org.lcarsng.blindchess.shared.Group
@@ -192,15 +191,6 @@ private fun Result(view: StartView, end: EndView) {
 private fun SettingsGroup(view: StartView, actions: StartActions) {
     Group(Modifier.fillMaxWidth(), pad = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Choice(stringResource(R.string.setting_language)) {
-                Option(stringResource(R.string.language_system), view.language == null) { actions.language(null) }
-                Option("Deutsch", view.language == Language.GERMAN) {
-                    actions.language(Language.GERMAN)
-                }
-                Option("English", view.language == Language.ENGLISH) {
-                    actions.language(Language.ENGLISH)
-                }
-            }
             Choice(stringResource(R.string.setting_answers)) {
                 Option(stringResource(R.string.answers_voice), view.listen) { actions.listen(true) }
                 Option(stringResource(R.string.answers_buttons), !view.listen) { actions.listen(false) }

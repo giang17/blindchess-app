@@ -15,7 +15,6 @@ import org.lcarsng.blindchess.core.quiz.Outcome
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.SessionResult
 import org.lcarsng.blindchess.core.quiz.Stage
-import org.lcarsng.blindchess.core.speech.Language
 
 // What the screens of the quiz show, the same on the phone and on the watch; the layouts are in
 // the apps.
@@ -67,14 +66,12 @@ fun toneColor(tone: Tone): Color = when (tone) {
  *
  * @property lastGame summary of the game that just ended or is paused; null if there is none
  * @property resumable a game is paused
- * @property language chosen language of the quiz; null follows the system
  */
 data class StartView(
     val highscore: Int,
     val lastGame: String? = null,
     val lastGameTone: Tone = Tone.NEUTRAL,
     val resumable: Boolean = false,
-    val language: Language? = null,
     val listen: Boolean = true,
     val problem: String? = null,
 )
@@ -82,7 +79,6 @@ data class StartView(
 class StartActions(
     val play: () -> Unit = {},
     val newGame: () -> Unit = {},
-    val language: (Language?) -> Unit = {},
     val listen: (Boolean) -> Unit = {},
 )
 
