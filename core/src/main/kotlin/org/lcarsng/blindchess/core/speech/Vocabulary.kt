@@ -69,8 +69,9 @@ class Vocabulary(
         private val ENGLISH_SQUARES by lazy { squaresOf(Language.ENGLISH) }
 
         /**
-         * The knight quiz: the 64 squares as they are said ([SquareWords.allSpoken], "e fünf")
-         * plus repeat and skip. Its [allPhrases] are the grammar for an offline recognizer.
+         * The knight quiz: the squares as they are said ([SquareWords.allSpoken]; German "e fünf"
+         * and "Emil fünf", 144 phrases) plus repeat and skip. Its [allPhrases] are the grammar
+         * for an offline recognizer.
          */
         fun squares(language: Language): Vocabulary = when (language) {
             Language.GERMAN -> GERMAN_SQUARES

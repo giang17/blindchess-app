@@ -81,23 +81,63 @@ class SquareParserTest {
             val parser = SquareParser(Vocabulary.squares(language))
             val words = SquareWords.of(language)
             for (square in Square.all) {
-                assertEquals(words.spoken(square), SquareAnswer.Squares(listOf(square)), parser.parse(words.spoken(square)))
+                for (form in words.spokenForms(square)) {
+                    assertEquals(form, SquareAnswer.Squares(listOf(square)), parser.parse(form))
+                }
             }
+        }
+    }
+
+    @Test
+    fun germanSpellingNames() {
+        assertEquals(squares("e5"), de.parse("Emil fünf"))
+        assertEquals(squares("b3"), de.parse("Berta drei"))
+        assertEquals(squares("b3"), de.parse("Bertha 3"))
+        assertEquals(squares("c2"), de.parse("Cäsar zwo"))
+        assertEquals(squares("c2"), de.parse("Caesar zwei"))
+        assertEquals(squares("a1"), de.parse("ANTON eins"))
+        assertEquals(squares("d7"), de.parse("dora sieben"))
+        assertEquals(squares("f4"), de.parse("Friedrich vier"))
+        assertEquals(squares("g6"), de.parse("Gustav sechs"))
+        assertEquals(squares("h8"), de.parse("Heinrich acht"))
+        assertEquals(squares("b3", "e5"), de.parse("Berta drei und e fünf"))
+    }
+
+    /** The list measured on the watch (probe `LETTER_SETS["both"]`, 02.12.2026). */
+    private val measuredGerman: Set<String> =
+        "abcdefgh".toList().zip(listOf("anton", "berta", "cäsar", "dora", "emil", "friedrich", "gustav", "heinrich"))
+            .flatMap { (letter, name) -> listOf(letter.toString(), name) }
+            .flatMap { file ->
+                (listOf("eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht") + "zwo").map { "$file $it" }
+            }
+            .toSet()
+
+    @Test
+    fun germanGrammarIsTheMeasuredList() {
+        val grammar = SquareWords.GERMAN.allSpoken
+        assertEquals(144, grammar.size)
+        assertEquals(measuredGerman, grammar.toSet())
+        // the canonical forms first, in board order
+        assertEquals(SquareWords.GERMAN.allSpoken.take(64), Square.all.map { SquareWords.GERMAN.spoken(it) })
+        assertEquals("e fünf", SquareWords.GERMAN.spoken(Square.parse("e5")!!))
+        assertEquals(listOf("c zwei", "c zwo", "cäsar zwei", "cäsar zwo"), SquareWords.GERMAN.spokenForms(Square.parse("c2")!!))
+        // missing in the model or drawing other letters: understood, but not in the grammar
+        for (word in listOf("ef", "eff", "beh", "deh", "geh", "hah", "zeh", "be", "ce", "ha")) {
+            assertTrue(word, grammar.none { it.split(" ").first() == word })
         }
     }
 
     @Test
     fun grammarOfTheKnightQuiz() {
         val de = Vocabulary.squares(Language.GERMAN)
-        assertEquals("e fünf", SquareWords.GERMAN.spoken(Square.parse("e5")!!))
-        assertEquals("ha acht", SquareWords.GERMAN.spoken(Square.parse("h8")!!))
+        assertEquals("h acht", SquareWords.GERMAN.spoken(Square.parse("h8")!!))
         assertEquals("bee three", SquareWords.ENGLISH.spoken(Square.parse("b3")!!))
-        assertEquals(64, SquareWords.GERMAN.allSpoken.toSet().size)
+        assertEquals(64, SquareWords.ENGLISH.allSpoken.toSet().size)
         assertEquals(listOf("wiederholen", "überspringen", "a eins", "a zwei"), de.allPhrases.take(4))
         assertTrue(SquareWords.GERMAN.allSpoken.all { it in de.allPhrases })
         assertTrue("noch mal" in de.allPhrases)
         assertTrue("weiß" !in de.allPhrases)
-        assertEquals(2 + 64 + 3 + 2, de.allPhrases.size)
+        assertEquals(2 + 144 + 3 + 2, de.allPhrases.size)
         assertEquals(Language.ENGLISH, Vocabulary.squares(Language.ENGLISH).language)
     }
 

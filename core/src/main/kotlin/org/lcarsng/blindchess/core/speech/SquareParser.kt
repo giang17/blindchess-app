@@ -15,7 +15,8 @@ sealed interface SquareAnswer {
  * Finds squares or a command in what the recognizer heard, for the knight quiz.
  *
  * A square is a file and a rank, written together ("e5", "E5") or as two words ("e 5",
- * "E-Fünf", "e fünf", "be drei", "ha acht"; English "e five", "bee three", "see two"). Several
+ * "E-Fünf", "e fünf", "be drei", "ha acht", with the spelling names "Emil fünf", "Cäsar zwo";
+ * English "e five", "bee three", "see two"). The words are those of [SquareWords]. Several
  * squares may be named in one answer ("e5 und f6"); other words are ignored.
  *
  * Like [AnswerParser], every candidate of the recognizer is checked in its order, and the first
