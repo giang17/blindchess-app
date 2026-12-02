@@ -97,9 +97,16 @@ class VoskListener(
         model.also { loaded[language] = it }
     }
 
-    override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard = withContext(Dispatchers.IO) {
+    override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard =
+        listen(vocabulary.allPhrases, vocabulary.language, timeout)
+
+    /**
+     * Listens once for [phrases] (the grammar; `[unk]` is added) in [language]. For measuring
+     * other word lists than a [Vocabulary] (the probe, squares like "e fünf").
+     */
+    suspend fun listen(phrases: List<String>, language: Language, timeout: Duration): Heard = withContext(Dispatchers.IO) {
         val model = try {
-            model(vocabulary.language)
+            model(language)
         } catch (e: Exception) {
             return@withContext Heard.Failure(e.message ?: e.toString())
         }
@@ -107,7 +114,7 @@ class VoskListener(
         var restarts = 0
         while (true) {
             val left = (deadline - clock.nowMillis()).coerceAtLeast(MIN_LISTEN_MILLIS)
-            listenWith(model, vocabulary, left.milliseconds)?.let { return@withContext it }
+            listenWith(model, phrases, language, left.milliseconds)?.let { return@withContext it }
             if (++restarts > MAX_RESTARTS) return@withContext Heard.Failure("microphone delivers only full scale")
         }
         @Suppress("UNREACHABLE_CODE")
@@ -120,11 +127,11 @@ class VoskListener(
      * of 8 s (every chunk at 0 dBFS), while the next recording was fine. Then record again.
      */
     @SuppressLint("MissingPermission")   // the apps ask for RECORD_AUDIO before a game
-    private suspend fun listenWith(model: Model, vocabulary: Vocabulary, timeout: Duration): Heard? {
+    private suspend fun listenWith(model: Model, phrases: List<String>, language: Language, timeout: Duration): Heard? {
         val called = clock.nowMillis()
-        val log = JSONObject().put("lang", vocabulary.language.tag).put("engine", "vosk")
+        val log = JSONObject().put("lang", language.tag).put("engine", "vosk")
         val levels = JSONArray()   // [ms, dBFS] per chunk, only when tracing
-        val grammar = JSONArray(vocabulary.allPhrases + UNKNOWN).toString()
+        val grammar = JSONArray(phrases + UNKNOWN).toString()
         val chunkBytes = SAMPLE_RATE / 1000 * CHUNK_MILLIS * 2
         val record = try {
             AudioRecord(

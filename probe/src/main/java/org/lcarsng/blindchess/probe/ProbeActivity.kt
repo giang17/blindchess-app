@@ -116,6 +116,7 @@ class ProbeActivity : Activity() {
             "listen" -> startListenMode()
             "session" -> startSessionMode()
             "say" -> startSayMode()
+            "squares" -> SquareProbe(this, intent, scope, ::emit, ::done).start()
             else -> startInfoMode()
         }
     }
