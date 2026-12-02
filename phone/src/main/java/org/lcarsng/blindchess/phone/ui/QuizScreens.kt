@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.shared.BoxShape
+import org.lcarsng.blindchess.shared.EndView
 import org.lcarsng.blindchess.shared.Group
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
@@ -119,9 +120,34 @@ private fun Figure(label: String, value: String, modifier: Modifier = Modifier) 
 // (user 02.12.2026: C, matrix 2026-12-02_handy-start-varianten.png in the documentation repository)
 
 @Composable
-fun StartScreen(view: StartView, actions: StartActions = StartActions()) = Screen {
+fun StartScreen(view: StartView, actions: StartActions = StartActions(), end: EndView? = null) = Screen {
     val colors = LocalQuizColors.current
     TopBar()
+    if (end != null) {
+        Result(view, end)
+    } else {
+        HighscoreAndLastGame(view)
+    }
+    view.problem?.let { Label(it, 18.sp, colors.bad, modifier = Modifier.fillMaxWidth()) }
+    val main = when {
+        view.resumable -> R.string.resume
+        end != null -> R.string.again
+        else -> R.string.start
+    }
+    Box(
+        Modifier.fillMaxWidth().weight(1f).clip(BoxShape).background(colors.accent)
+            .clickable(role = Role.Button, onClick = actions.play),
+        contentAlignment = Alignment.Center,
+    ) { Label(stringResource(main).uppercase(), 96.sp, colors.onAccent, weight = FontWeight.SemiBold) }
+    if (view.resumable) {
+        WidePill(stringResource(R.string.new_game).uppercase(), height = 60.dp, size = 26.sp, onClick = actions.newGame)
+    }
+    SettingsGroup(view, actions)
+}
+
+@Composable
+private fun HighscoreAndLastGame(view: StartView) {
+    val colors = LocalQuizColors.current
     Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Group(Modifier.weight(1f).fillMaxSize(), pad = 8.dp) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -134,17 +160,32 @@ fun StartScreen(view: StartView, actions: StartActions = StartActions()) = Scree
             Label((view.lastGame ?: stringResource(R.string.ready)).uppercase(), 22.sp, toneColor(view.lastGameTone))
         }
     }
-    view.problem?.let { Label(it, 18.sp, colors.bad, modifier = Modifier.fillMaxWidth()) }
-    val main = if (view.resumable) R.string.resume else R.string.start
-    Box(
-        Modifier.fillMaxWidth().weight(1f).clip(BoxShape).background(colors.accent)
-            .clickable(role = Role.Button, onClick = actions.play),
-        contentAlignment = Alignment.Center,
-    ) { Label(stringResource(main).uppercase(), 96.sp, colors.onAccent, weight = FontWeight.SemiBold) }
-    if (view.resumable) {
-        WidePill(stringResource(R.string.new_game).uppercase(), height = 60.dp, size = 26.sp, onClick = actions.newGame)
+}
+
+/**
+ * After a game: the score large, above it how the game ended (and a new highscore), below it the
+ * highscore, correct answers, mistakes and bonus (user 02.12.2026: variant C of the matrix
+ * 2026-12-02_handy-ende-varianten.png in the documentation repository).
+ */
+@Composable
+private fun Result(view: StartView, end: EndView) {
+    val colors = LocalQuizColors.current
+    val title = stringResource(if (end.gameOver) R.string.result_game_over else R.string.result_finished)
+    Group(Modifier.fillMaxWidth(), pad = 10.dp) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(
+                (title + if (end.newHighscore) " · " + stringResource(R.string.result_new_highscore) else "").uppercase(),
+                22.sp, if (end.newHighscore) colors.good else if (end.gameOver) colors.bad else colors.accent,
+            )
+            Label("${end.score}", 84.sp, weight = FontWeight.SemiBold)
+        }
     }
-    SettingsGroup(view, actions)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Figure(stringResource(R.string.highscore), "${view.highscore}", Modifier.weight(1f))
+        Figure(stringResource(R.string.result_correct), "${end.correct}", Modifier.weight(1f))
+        Figure(stringResource(R.string.mistakes), "${end.mistakes}/${end.maxMistakes}", Modifier.weight(1f))
+        Figure(stringResource(R.string.result_bonus), "${end.bonus}", Modifier.weight(1f))
+    }
 }
 
 @Composable

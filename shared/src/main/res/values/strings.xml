@@ -40,4 +40,11 @@
     <string name="answers_voice_short">Voice</string>
     <string name="answers_buttons_short">Buttons</string>
     <string name="new_game_short">New</string>
+    <!-- End of a game. -->
+    <string name="result_finished">Finished</string>
+    <string name="result_game_over">Game over</string>
+    <string name="result_new_highscore">New high score!</string>
+    <string name="result_bonus">Bonus</string>
+    <string name="result_correct">Correct</string>
+    <string name="again">Again</string>
 </resources>

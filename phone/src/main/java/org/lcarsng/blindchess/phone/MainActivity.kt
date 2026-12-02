@@ -36,6 +36,8 @@ import org.lcarsng.blindchess.phone.ui.QuizScreen
 import org.lcarsng.blindchess.shared.QuizView
 import org.lcarsng.blindchess.shared.StartActions
 import org.lcarsng.blindchess.phone.ui.StartScreen
+import org.lcarsng.blindchess.shared.EndView
+import org.lcarsng.blindchess.shared.endView
 import org.lcarsng.blindchess.shared.StartView
 import org.lcarsng.blindchess.shared.Tone
 
@@ -62,7 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|start|ready|paused shows a
+        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|ready|paused|end|best|over shows a
         // screen with made-up content, without sound; also while the phone is locked.
         val demo = intent.getStringExtra("demo")
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -143,6 +145,8 @@ class MainActivity : ComponentActivity() {
                     language = { lifecycleScope.launch { game.settings.setLanguage(it) } },
                     listen = { lifecycleScope.launch { game.settings.setListen(it) } },
                 ),
+                // After a game: its result on top, the large button starts the next one.
+                end = endView(quiz, result),
             )
         }
     }
@@ -170,6 +174,15 @@ private fun Themed(palette: String? = null, content: @Composable () -> Unit) {
 /** A screen with made-up content, for screenshots. */
 @Composable
 private fun DemoScreen(demo: String) {
+    val ends = mapOf(
+        "end" to EndView(95, 20, 8, 1, 3, newHighscore = false, gameOver = false),
+        "best" to EndView(120, 30, 9, 0, 3, newHighscore = true, gameOver = false),
+        "over" to EndView(25, 0, 4, 3, 3, newHighscore = false, gameOver = true),
+    )
+    ends[demo]?.let { end ->
+        StartScreen(StartView(highscore = if (end.newHighscore) 120 else 105), end = end)
+        return
+    }
     val quiz = QuizView(
         square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
         phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,
@@ -182,7 +195,6 @@ private fun DemoScreen(demo: String) {
             ),
         )
         "ready" -> StartScreen(StartView(highscore = 105))
-        "start" -> StartScreen(StartView(highscore = 105, lastGame = stringResource(R.string.finished_bonus, 95, 20)))
         "paused" -> StartScreen(StartView(highscore = 105, lastGame = stringResource(R.string.paused_at, 25), resumable = true))
         else -> QuizScreen(quiz)
     }

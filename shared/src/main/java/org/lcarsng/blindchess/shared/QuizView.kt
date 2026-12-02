@@ -86,6 +86,31 @@ class StartActions(
     val listen: (Boolean) -> Unit = {},
 )
 
+/** The end of a game: the score and how it came about. */
+data class EndView(
+    val score: Int,
+    val bonus: Int,
+    val correct: Int,
+    val mistakes: Int,
+    val maxMistakes: Int,
+    val newHighscore: Boolean,
+    val gameOver: Boolean,
+)
+
+/** The end view of a finished game; null while there is none or it is not over. */
+fun endView(quiz: PositionQuiz?, result: SessionResult?): EndView? {
+    if (quiz == null || !quiz.isFinished) return null
+    return EndView(
+        score = quiz.score,
+        bonus = quiz.timeBonus,
+        correct = quiz.correct,
+        mistakes = quiz.mistakes,
+        maxMistakes = quiz.rules.maxMistakes,
+        newHighscore = result?.newHighscore == true,
+        gameOver = quiz.endedByMistakes,
+    )
+}
+
 /** One line about the paused or finished game for the start screen. */
 @Composable
 fun lastGame(quiz: PositionQuiz?, result: SessionResult?): String? = when {
