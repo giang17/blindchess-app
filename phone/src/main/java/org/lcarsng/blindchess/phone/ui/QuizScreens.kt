@@ -2,6 +2,7 @@ package org.lcarsng.blindchess.phone.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,16 +20,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.shared.BoxShape
 import org.lcarsng.blindchess.shared.Group
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
@@ -111,20 +115,39 @@ private fun Figure(label: String, value: String, modifier: Modifier = Modifier) 
     }
 }
 
-// --- Start: highscore, last game, settings, start ------------------------------------------------
+// --- Start: the start as a large area, found without looking; highscore and last game on top
+// (user 02.12.2026: C, matrix 2026-12-02_handy-start-varianten.png in the documentation repository)
 
 @Composable
 fun StartScreen(view: StartView, actions: StartActions = StartActions()) = Screen {
     val colors = LocalQuizColors.current
     TopBar()
-    Group(Modifier.fillMaxWidth().weight(1f)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label(stringResource(R.string.highscore).uppercase(), 20.sp, colors.dim)
-            Label("${view.highscore}", 150.sp, weight = FontWeight.SemiBold)
-            view.lastGame?.let { Label(it.uppercase(), 24.sp, toneColor(view.lastGameTone)) }
-            view.problem?.let { Label(it, 18.sp, colors.bad) }
+    Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Group(Modifier.weight(1f).fillMaxSize(), pad = 8.dp) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Label(stringResource(R.string.highscore).uppercase(), 15.sp, colors.dim)
+                Label("${view.highscore}", 50.sp, weight = FontWeight.SemiBold)
+            }
+        }
+        Group(Modifier.weight(2f).fillMaxSize(), pad = 8.dp) {
+            Label((view.lastGame ?: "").uppercase(), 22.sp, toneColor(view.lastGameTone))
         }
     }
+    view.problem?.let { Label(it, 18.sp, colors.bad, modifier = Modifier.fillMaxWidth()) }
+    val main = if (view.resumable) R.string.resume else R.string.start
+    Box(
+        Modifier.fillMaxWidth().weight(1f).clip(BoxShape).background(colors.accent)
+            .clickable(role = Role.Button, onClick = actions.play),
+        contentAlignment = Alignment.Center,
+    ) { Label(stringResource(main).uppercase(), 96.sp, colors.onAccent, weight = FontWeight.SemiBold) }
+    if (view.resumable) {
+        WidePill(stringResource(R.string.new_game).uppercase(), height = 60.dp, size = 26.sp, onClick = actions.newGame)
+    }
+    SettingsGroup(view, actions)
+}
+
+@Composable
+private fun SettingsGroup(view: StartView, actions: StartActions) {
     Group(Modifier.fillMaxWidth(), pad = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Choice(stringResource(R.string.setting_language)) {
@@ -141,14 +164,6 @@ fun StartScreen(view: StartView, actions: StartActions = StartActions()) = Scree
                 Option(stringResource(R.string.answers_buttons), !view.listen) { actions.listen(false) }
             }
         }
-    }
-    if (view.resumable) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WidePill(stringResource(R.string.new_game).uppercase(), Modifier.weight(1f), height = 76.dp, size = 30.sp, onClick = actions.newGame)
-            WidePill(stringResource(R.string.resume).uppercase(), Modifier.weight(1f), filled = true, height = 76.dp, size = 34.sp, onClick = actions.play)
-        }
-    } else {
-        WidePill(stringResource(R.string.start).uppercase(), filled = true, height = 76.dp, size = 34.sp, onClick = actions.play)
     }
 }
 
