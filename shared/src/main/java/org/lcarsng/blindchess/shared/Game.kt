@@ -34,7 +34,7 @@ class Game(private val context: Context) {
     private val trace = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     val settings = SettingsStore(context)
-    val highscores = StoredHighscores(context)
+    val highscores = StoredHighscores(context).also { scope.launch { it.sync() } }
 
     private val speakers = mutableMapOf<Language, TtsSpeaker>()
     private val listener = AndroidListener(context, ElapsedRealtimeClock, trace = trace)

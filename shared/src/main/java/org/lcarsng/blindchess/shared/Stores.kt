@@ -48,13 +48,32 @@ class SettingsStore(private val context: Context) {
     }
 }
 
-/** The best score of the position quiz, kept on the device. */
+/**
+ * The best score of the position quiz, kept on the device and shared with the other device
+ * (phone or watch) over [HighscoreLink]: the higher one counts on both.
+ */
 class StoredHighscores(private val context: Context) : HighscoreStore {
     val best: Flow<Int> = context.store.data.map { it[HIGHSCORE] ?: 0 }
 
     override suspend fun best(): Int = best.first()
 
     override suspend fun save(score: Int) {
-        context.store.edit { it[HIGHSCORE] = score }
+        HighscoreLink.publish(context, keep(score))
+    }
+
+    /** Keeps the higher of the stored best and [score]; returns the best after that. */
+    suspend fun keep(score: Int): Int {
+        var kept = 0
+        context.store.edit {
+            kept = maxOf(it[HIGHSCORE] ?: 0, score)
+            it[HIGHSCORE] = kept
+        }
+        return kept
+    }
+
+    /** Takes over a higher score of the other device and offers ours to it (at the start). */
+    suspend fun sync() {
+        val kept = keep(HighscoreLink.best(context) ?: 0)
+        HighscoreLink.publish(context, kept)
     }
 }

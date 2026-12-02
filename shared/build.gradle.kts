@@ -31,6 +31,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // Highscore and settings.
     implementation(libs.datastore.preferences)
+    // One highscore for phone and watch (Data Layer).
+    implementation(libs.play.services.wearable)
     implementation(platform(libs.compose.bom))
     api(libs.ui)
     api(libs.foundation)
