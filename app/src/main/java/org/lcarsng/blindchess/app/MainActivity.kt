@@ -14,6 +14,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -105,7 +107,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings|knight|knight-wrong shows a screen with made-up
+        // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings|knight|knight-wrong|
+        // paused-quiz|paused-knight shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
         val demo = intent.getStringExtra("demo")
@@ -164,27 +167,50 @@ class MainActivity : ComponentActivity() {
             if (playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
-        BackHandler(enabled = playing, onBack = game::pause)
         var settingsOpen by remember { mutableStateOf(false) }
         BackHandler(enabled = settingsOpen && !playing) { settingsOpen = false }
 
         val position = game.position.session.collectAsState().value
         val knight = game.knight.session.collectAsState().value
+        val problem by game.problem.collectAsState()
+
+        // The quiz whose screen is shown: the one playing, and once it is paused (a tap on the
+        // middle, back, or leaving the app) still the same, with "resume" in the middle, until
+        // "selection" or back again (user 02.12.2026). A problem with speech shows on the start.
+        var shown by rememberSaveable { mutableStateOf<QuizKind?>(null) }
+        LaunchedEffect(active) { if (active != null) shown = active }
+        val pausedKind = shown?.takeIf { active == null && problem == null && game.slot(it).resumable }
+        BackHandler(enabled = playing, onBack = game::pause)
+        BackHandler(enabled = pausedKind != null) { shown = null }
+        fun paused(points: Int) = pausedKind?.let { kind ->
+            WatchPaused(
+                points,
+                resume = { play(kind) },
+                newGame = {
+                    game.newGame(kind)
+                    play(kind)
+                },
+                leave = { shown = null },
+            )
+        }
+
         when {
-            active == QuizKind.POSITION && position != null -> {
+            (active ?: pausedKind) == QuizKind.POSITION && position != null -> {
                 val quiz by position.state.collectAsState()
                 val stage by position.stage.collectAsState()
                 WatchQuiz(
                     quizView(quiz, stage, chosen.listen),
-                    QuizActions(white = { game.press(Command.WHITE) }, black = { game.press(Command.BLACK) }),
+                    QuizActions(white = { game.press(Command.WHITE) }, black = { game.press(Command.BLACK) }, pause = game::pause),
+                    paused(quiz.points),
                 )
             }
-            active == QuizKind.KNIGHT && knight != null -> {
+            (active ?: pausedKind) == QuizKind.KNIGHT && knight != null -> {
                 val quiz by knight.state.collectAsState()
                 val stage by knight.stage.collectAsState()
                 WatchKnight(
                     knightView(quiz, stage, chosen.listen),
-                    KnightActions(repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }),
+                    KnightActions(repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
+                    paused(quiz.points),
                 )
             }
             settingsOpen -> WatchSettings(chosen.listen) { lifecycleScope.launch { game.settings.setListen(it) } }
@@ -240,6 +266,11 @@ private fun DemoScreen(demo: String) {
         "start" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.finished_bonus, 95, 20)), knight)))
         "paused" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight)))
         "knight" -> WatchKnight(knightView)
+        "paused-quiz" -> WatchQuiz(quiz.copy(phase = Phase.SPEAKING, message = ""), paused = WatchPaused(25))
+        "paused-knight" -> WatchKnight(
+            knightView.copy(phase = Phase.SPEAKING, message = "", tone = Tone.NEUTRAL),
+            paused = WatchPaused(45),
+        )
         "knight-wrong" -> WatchKnight(
             knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
                 message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f),
