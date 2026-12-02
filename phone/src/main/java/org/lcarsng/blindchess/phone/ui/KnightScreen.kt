@@ -42,25 +42,31 @@ import org.lcarsng.blindchess.shared.toneColor
 // 2026-12-02_handy-springer-varianten.png in the documentation repository).
 
 @Composable
-fun KnightScreen(view: KnightView, actions: KnightActions = KnightActions()) = Screen(
+fun KnightScreen(view: KnightView, actions: KnightActions = KnightActions(), paused: Paused? = null) = Screen(
     across = { side ->
-        Board(view, actions.tap, Modifier.size(side))
+        PausableBoard(view, actions, paused, Modifier.size(side))
         Side {
-            TopBar(stringResource(R.string.quiz_knight)) { Pill(stringResource(R.string.pause).uppercase(), onClick = actions.pause) }
+            TopBar(stringResource(R.string.quiz_knight)) { TopRight(paused, actions.pause) }
             Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
             Heading(view)
             Spacer(Modifier.weight(1f))
-            Buttons(actions)
+            Bottom(paused) { Buttons(actions) }
         }
     },
 ) {
-    TopBar(stringResource(R.string.quiz_knight)) { Pill(stringResource(R.string.pause).uppercase(), onClick = actions.pause) }
+    TopBar(stringResource(R.string.quiz_knight)) { TopRight(paused, actions.pause) }
     Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
     Heading(view)
     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-        Board(view, actions.tap, Modifier.fillMaxWidth())
+        PausableBoard(view, actions, paused, Modifier.fillMaxWidth())
     }
-    Buttons(actions)
+    Bottom(paused) { Buttons(actions) }
+}
+
+/** The board; a large "resume" in its place while paused. */
+@Composable
+private fun PausableBoard(view: KnightView, actions: KnightActions, paused: Paused?, modifier: Modifier) {
+    if (paused != null) ResumeArea(paused, modifier.aspectRatio(1f)) else Board(view, actions.tap, modifier)
 }
 
 @Composable

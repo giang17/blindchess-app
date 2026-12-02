@@ -3,6 +3,7 @@
     <string name="resume">Resume</string>
     <string name="pause">Pause</string>
     <string name="new_game">New game</string>
+    <string name="to_selection">Menu</string>
     <string name="microphone_needed">The quiz needs the microphone to hear your answers.</string>
     <string name="voice_error">Speech is not available: %1$s</string>
     <string name="quiz_square_colour">Square colour</string>

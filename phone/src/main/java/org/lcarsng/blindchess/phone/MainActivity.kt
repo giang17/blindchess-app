@@ -7,12 +7,17 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,6 +31,7 @@ import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.phone.ui.KnightScreen
+import org.lcarsng.blindchess.phone.ui.Paused
 import org.lcarsng.blindchess.phone.ui.QuizScreen
 import org.lcarsng.blindchess.phone.ui.StartScreen
 import org.lcarsng.blindchess.shared.EndView
@@ -73,8 +79,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|ready|paused|end|best|over|knight|knight-wrong|knight-ready shows a
-        // screen with made-up content, without sound; also while the phone is locked.
+        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|ready|paused|end|best|over|
+        // knight|knight-wrong|knight-ready|paused-quiz|paused-knight shows a screen with made-up content,
+        // without sound; also while the phone is locked.
         val demo = intent.getStringExtra("demo")
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             setShowWhenLocked(true)
@@ -95,7 +102,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        game.pause()
+        // Turning the phone stops the activity too; the game goes on in the new one.
+        if (!isChangingConfigurations) game.pause()
         // A demo screen must not stay behind: opened again from the launcher, the task would
         // show the made-up screen instead of the app (seen on the watch 02.12.2026).
         if (intent.getStringExtra("demo") != null) finishAndRemoveTask()
@@ -126,8 +134,19 @@ class MainActivity : ComponentActivity() {
 
         val position = game.position.session.collectAsState().value
         val knight = game.knight.session.collectAsState().value
-        when {
-            active == QuizKind.POSITION && position != null -> {
+        val problem by game.problem.collectAsState()
+
+        // The quiz whose screen is shown: the one playing, and once it is paused (by the button
+        // or by leaving the app) still the same, with "resume" in the middle, until "selection"
+        // or back (user 02.12.2026). A problem with speech is shown on the start page.
+        var shown by rememberSaveable { mutableStateOf<QuizKind?>(null) }
+        LaunchedEffect(active) { if (active != null) shown = active }
+        val pausedKind = shown?.takeIf { active == null && problem == null && game.slot(it).resumable }
+        BackHandler(enabled = pausedKind != null) { shown = null }
+        fun paused(points: Int) = pausedKind?.let { kind -> Paused(points, resume = { play(kind) }, leave = { shown = null }) }
+
+        when (active ?: pausedKind) {
+            QuizKind.POSITION if position != null -> {
                 val quiz by position.state.collectAsState()
                 val stage by position.stage.collectAsState()
                 QuizScreen(
@@ -139,9 +158,10 @@ class MainActivity : ComponentActivity() {
                         skip = { game.press(Command.SKIP) },
                         pause = game::pause,
                     ),
+                    paused(quiz.points),
                 )
             }
-            active == QuizKind.KNIGHT && knight != null -> {
+            QuizKind.KNIGHT if knight != null -> {
                 val quiz by knight.state.collectAsState()
                 val stage by knight.stage.collectAsState()
                 KnightScreen(
@@ -152,6 +172,7 @@ class MainActivity : ComponentActivity() {
                         skip = { game.press(Command.SKIP) },
                         pause = game::pause,
                     ),
+                    paused(quiz.points),
                 )
             }
             else -> StartScreen(
@@ -219,6 +240,11 @@ private fun DemoScreen(demo: String) {
         "paused" -> StartScreen(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight)))
         "knight-ready" -> StartScreen(StartPage(listOf(knight, colour)))
         "knight" -> KnightScreen(knightView)
+        "paused-quiz" -> QuizScreen(square.copy(phase = Phase.SPEAKING, message = "", listenLeft = 1f), paused = Paused(25))
+        "paused-knight" -> KnightScreen(
+            knightView.copy(phase = Phase.SPEAKING, message = "", tone = Tone.NEUTRAL, listenLeft = 1f),
+            paused = Paused(45),
+        )
         "knight-wrong" -> KnightScreen(
             knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
                 message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f),

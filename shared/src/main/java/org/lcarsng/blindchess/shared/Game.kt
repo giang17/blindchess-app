@@ -120,7 +120,8 @@ class Game(
         isFinished = { it.state.value.isFinished },
     )
 
-    private fun slot(kind: QuizKind): QuizSlot<*, *> = when (kind) {
+    /** The game of [kind]: its session, its result, whether it is paused. */
+    fun slot(kind: QuizKind): QuizSlot<*, *> = when (kind) {
         QuizKind.POSITION -> position
         QuizKind.KNIGHT -> knight
     }

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -78,6 +79,22 @@ internal fun Screen(
     }
 }
 
+/** On top right: pause while playing, back to the selection while paused. */
+@Composable
+internal fun TopRight(paused: Paused?, pause: () -> Unit) {
+    if (paused == null) Pill(stringResource(R.string.pause).uppercase(), onClick = pause) else LeavePill(paused)
+}
+
+/** The buttons of a game, dimmed while it is paused. */
+@Composable
+internal fun Bottom(paused: Paused?, buttons: @Composable () -> Unit) {
+    if (paused == null) {
+        buttons()
+    } else {
+        Column(Modifier.alpha(DIMMED), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+    }
+}
+
 /** The column on the right of a screen across. */
 @Composable
 internal fun RowScope.Side(content: @Composable ColumnScope.() -> Unit) =
@@ -106,21 +123,27 @@ internal fun TopBar(title: String = stringResource(R.string.quiz_square_colour),
 // figures of A, matrix 2026-12-02_handy-quiz-varianten.png in the documentation repository) -----
 
 @Composable
-fun QuizScreen(view: QuizView, actions: QuizActions = QuizActions()) = Screen(
+fun QuizScreen(view: QuizView, actions: QuizActions = QuizActions(), paused: Paused? = null) = Screen(
     across = { side ->
-        Group(Modifier.size(side)) { Ring(view, Modifier.fillMaxSize(0.94f).aspectRatio(1f)) }
+        Middle(view, paused, Modifier.size(side), Modifier.fillMaxSize(0.94f).aspectRatio(1f))
         Side {
-            TopBar { Pill(stringResource(R.string.pause).uppercase(), onClick = actions.pause) }
+            TopBar { TopRight(paused, actions.pause) }
             Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
             Spacer(Modifier.weight(1f))
-            Answers(actions)
+            Bottom(paused) { Answers(actions) }
         }
     },
 ) {
-    TopBar { Pill(stringResource(R.string.pause).uppercase(), onClick = actions.pause) }
+    TopBar { TopRight(paused, actions.pause) }
     Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
-    Group(Modifier.fillMaxWidth().weight(1f)) { Ring(view, Modifier.fillMaxWidth(0.86f).aspectRatio(1f)) }
-    Answers(actions)
+    Middle(view, paused, Modifier.fillMaxWidth().weight(1f), Modifier.fillMaxWidth(0.86f).aspectRatio(1f))
+    Bottom(paused) { Answers(actions) }
+}
+
+/** The ring in its box; a large "resume" while paused. */
+@Composable
+private fun Middle(view: QuizView, paused: Paused?, box: Modifier, ring: Modifier) {
+    if (paused != null) ResumeArea(paused, box) else Group(box) { Ring(view, ring) }
 }
 
 /** The square and the message inside a ring that shows the time left to listen. */
