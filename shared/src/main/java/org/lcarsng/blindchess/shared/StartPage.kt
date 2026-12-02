@@ -1,0 +1,74 @@
+package org.lcarsng.blindchess.shared
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import org.lcarsng.blindchess.core.quiz.Highscores
+import org.lcarsng.blindchess.core.quiz.QuizKind
+
+/**
+ * One quiz on the start page (phase 5, user 02.12.2026: phone variant B, watch variant A of the
+ * matrices 2026-12-02_*-auswahl-varianten.png in the documentation repository).
+ *
+ * @property note the paused or finished game of this quiz since the app opened; null if none
+ * @property end the game of this quiz that just finished; null if none
+ */
+data class QuizEntry(
+    val kind: QuizKind,
+    val name: String,
+    val highscore: Int,
+    val note: String? = null,
+    val noteTone: Tone = Tone.NEUTRAL,
+    val resumable: Boolean = false,
+    val end: EndView? = null,
+)
+
+/**
+ * The start page: the quizzes, the one played last first (the phone shows it as the large
+ * start, the watch on top), the setting for answers and a problem with speech.
+ */
+data class StartPage(
+    val entries: List<QuizEntry>,
+    val listen: Boolean = true,
+    val problem: String? = null,
+)
+
+class StartPageActions(
+    val play: (QuizKind) -> Unit = {},
+    val newGame: (QuizKind) -> Unit = {},
+    val listen: (Boolean) -> Unit = {},
+)
+
+/** The start page for the state of [game]. */
+@Composable
+fun startPage(game: Game, listen: Boolean): StartPage {
+    val highscores by game.highscores.all.collectAsState(Highscores.NONE)
+    val last by game.lastQuiz.quiz.collectAsState(QuizKind.POSITION)
+    val problem by game.problem.collectAsState()
+
+    val positionQuiz = game.position.session.collectAsState().value?.state?.collectAsState()?.value
+    val positionResult by game.position.result.collectAsState()
+    val knightQuiz = game.knight.session.collectAsState().value?.state?.collectAsState()?.value
+    val knightResult by game.knight.result.collectAsState()
+
+    val position = QuizEntry(
+        QuizKind.POSITION, stringResource(R.string.quiz_square_colour), highscores[QuizKind.POSITION],
+        note = lastGame(positionQuiz, positionResult),
+        noteTone = if (positionResult?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
+        resumable = positionQuiz != null && !positionQuiz.isFinished,
+        end = endView(positionQuiz, positionResult),
+    )
+    val knight = QuizEntry(
+        QuizKind.KNIGHT, stringResource(R.string.quiz_knight), highscores[QuizKind.KNIGHT],
+        note = lastGame(knightQuiz, knightResult),
+        noteTone = if (knightResult?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
+        resumable = knightQuiz != null && !knightQuiz.isFinished,
+        end = endView(knightQuiz, knightResult),
+    )
+    return StartPage(
+        entries = listOf(position, knight).sortedBy { if (it.kind == last) 0 else 1 },
+        listen = listen,
+        problem = problem?.let { stringResource(R.string.voice_error, it) },
+    )
+}

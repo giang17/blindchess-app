@@ -23,27 +23,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import org.lcarsng.blindchess.core.quiz.Highscores
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.speech.Command
+import org.lcarsng.blindchess.phone.ui.KnightScreen
+import org.lcarsng.blindchess.phone.ui.QuizScreen
+import org.lcarsng.blindchess.phone.ui.StartScreen
+import org.lcarsng.blindchess.shared.EndView
 import org.lcarsng.blindchess.shared.Game
-import org.lcarsng.blindchess.shared.R
-import org.lcarsng.blindchess.shared.Settings
-import org.lcarsng.blindchess.shared.lastGame
-import org.lcarsng.blindchess.shared.quizView
+import org.lcarsng.blindchess.shared.KnightActions
+import org.lcarsng.blindchess.shared.KnightView
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Phase
 import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizColors
-import org.lcarsng.blindchess.phone.ui.QuizScreen
+import org.lcarsng.blindchess.shared.QuizEntry
 import org.lcarsng.blindchess.shared.QuizView
-import org.lcarsng.blindchess.shared.StartActions
-import org.lcarsng.blindchess.phone.ui.StartScreen
-import org.lcarsng.blindchess.shared.EndView
-import org.lcarsng.blindchess.shared.endView
-import org.lcarsng.blindchess.phone.ui.SelectDemo
-import org.lcarsng.blindchess.shared.StartView
+import org.lcarsng.blindchess.shared.R
+import org.lcarsng.blindchess.shared.Settings
+import org.lcarsng.blindchess.shared.StartPage
+import org.lcarsng.blindchess.shared.StartPageActions
 import org.lcarsng.blindchess.shared.Tone
+import org.lcarsng.blindchess.shared.knightView
+import org.lcarsng.blindchess.shared.quizView
+import org.lcarsng.blindchess.shared.startPage
 
 /** Everything is wired by hand here; the app object lives as long as the process. */
 class BlindChessApp : Application() {
@@ -62,13 +64,16 @@ class MainActivity : ComponentActivity() {
     private val askForMicrophone =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) game.problem.value = getString(R.string.microphone_needed)
-            game.play(QuizKind.POSITION, settings.languageFor(), listen = granted)
+            game.play(waitingToPlay, settings.languageFor(), listen = granted)
         }
+
+    /** The quiz to start once the microphone is allowed. */
+    private var waitingToPlay = QuizKind.POSITION
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|ready|paused|end|best|over shows a
+        // Design comparisons and screenshots (debug builds): --es demo ask|wrong|ready|paused|end|best|over|knight|knight-wrong|knight-ready shows a
         // screen with made-up content, without sound; also while the phone is locked.
         val demo = intent.getStringExtra("demo")
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -94,25 +99,20 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun play() {
+    private fun play(kind: QuizKind) {
         val listen = settings.listen
         if (!listen || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            game.play(QuizKind.POSITION, settings.languageFor(), listen)
+            game.play(kind, settings.languageFor(), listen)
         } else {
+            waitingToPlay = kind
             askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
     @Composable
     private fun App() {
-        // Only the square colour quiz has screens so far; the knight quiz follows.
-        val session by game.position.session.collectAsState()
         val active by game.active.collectAsState()
         val playing by game.playing.collectAsState()
-        val result by game.position.result.collectAsState()
-        val problem by game.problem.collectAsState()
-        val highscores by game.highscores.all.collectAsState(Highscores.NONE)
-        val highscore = highscores[QuizKind.POSITION]
         val chosen by game.settings.settings.collectAsState(Settings())
 
         // The screen stays on during a game: a sleeping phone would stop it.
@@ -121,38 +121,43 @@ class MainActivity : ComponentActivity() {
             onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
 
-        val current = session
-        if (current != null && active == QuizKind.POSITION) {
-            val quiz by current.state.collectAsState()
-            val stage by current.stage.collectAsState()
-            QuizScreen(
-                quizView(quiz, stage, chosen.listen),
-                QuizActions(
-                    white = { game.press(Command.WHITE) },
-                    black = { game.press(Command.BLACK) },
-                    repeat = { game.press(Command.REPEAT) },
-                    skip = { game.press(Command.SKIP) },
-                    pause = game::pause,
-                ),
-            )
-        } else {
-            val quiz = current?.state?.collectAsState()?.value
-            StartScreen(
-                StartView(
-                    highscore = highscore,
-                    lastGame = lastGame(quiz, result),
-                    lastGameTone = if (result?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
-                    resumable = quiz != null && !quiz.isFinished,
-                    listen = chosen.listen,
-                    problem = problem?.let { stringResource(R.string.voice_error, it) },
-                ),
-                StartActions(
+        val position = game.position.session.collectAsState().value
+        val knight = game.knight.session.collectAsState().value
+        when {
+            active == QuizKind.POSITION && position != null -> {
+                val quiz by position.state.collectAsState()
+                val stage by position.stage.collectAsState()
+                QuizScreen(
+                    quizView(quiz, stage, chosen.listen),
+                    QuizActions(
+                        white = { game.press(Command.WHITE) },
+                        black = { game.press(Command.BLACK) },
+                        repeat = { game.press(Command.REPEAT) },
+                        skip = { game.press(Command.SKIP) },
+                        pause = game::pause,
+                    ),
+                )
+            }
+            active == QuizKind.KNIGHT && knight != null -> {
+                val quiz by knight.state.collectAsState()
+                val stage by knight.stage.collectAsState()
+                KnightScreen(
+                    knightView(quiz, stage, chosen.listen),
+                    KnightActions(
+                        tap = game::tap,
+                        repeat = { game.press(Command.REPEAT) },
+                        skip = { game.press(Command.SKIP) },
+                        pause = game::pause,
+                    ),
+                )
+            }
+            else -> StartScreen(
+                startPage(game, chosen.listen),
+                StartPageActions(
                     play = ::play,
-                    newGame = { game.newGame(QuizKind.POSITION) },
+                    newGame = game::newGame,
                     listen = { lifecycleScope.launch { game.settings.setListen(it) } },
                 ),
-                // After a game: its result on top, the large button starts the next one.
-                end = endView(quiz, result),
             )
         }
     }
@@ -180,33 +185,41 @@ private fun Themed(palette: String? = null, content: @Composable () -> Unit) {
 /** A screen with made-up content, for screenshots. */
 @Composable
 private fun DemoScreen(demo: String) {
-    if (demo.startsWith("knight-")) return org.lcarsng.blindchess.phone.ui.KnightDemoScreen(demo.removePrefix("knight-"))
-    if (demo.startsWith("select-")) {
-        SelectDemo(demo.removePrefix("select-"))
-        return
-    }
+    val colour = QuizEntry(QuizKind.POSITION, stringResource(R.string.quiz_square_colour), 105)
+    val knight = QuizEntry(QuizKind.KNIGHT, stringResource(R.string.quiz_knight), 0)
     val ends = mapOf(
         "end" to EndView(95, 20, 8, 1, 3, newHighscore = false, gameOver = false),
         "best" to EndView(120, 30, 9, 0, 3, newHighscore = true, gameOver = false),
         "over" to EndView(25, 0, 4, 3, 3, newHighscore = false, gameOver = true),
     )
     ends[demo]?.let { end ->
-        StartScreen(StartView(highscore = if (end.newHighscore) 120 else 105), end = end)
+        StartScreen(StartPage(listOf(colour.copy(highscore = if (end.newHighscore) 120 else 105, end = end), knight)))
         return
     }
-    val quiz = QuizView(
+    val square = QuizView(
         square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
         phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,
     )
+    val knightView = KnightView(
+        knight = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
+        found = listOf("c3", "d6", "f2"), wrong = emptyList(), targets = 8,
+        phase = Phase.LISTENING, message = stringResource(R.string.knight_found_of, 3, 8), tone = Tone.GOOD, listenLeft = 0.62f,
+    )
     when (demo) {
         "wrong" -> QuizScreen(
-            quiz.copy(
+            square.copy(
                 points = 20, mistakes = 2, phase = Phase.FEEDBACK, tone = Tone.BAD, listenLeft = 1f,
                 message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
             ),
         )
-        "ready" -> StartScreen(StartView(highscore = 105))
-        "paused" -> StartScreen(StartView(highscore = 105, lastGame = stringResource(R.string.paused_at, 25), resumable = true))
-        else -> QuizScreen(quiz)
+        "ready" -> StartScreen(StartPage(listOf(colour, knight)))
+        "paused" -> StartScreen(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight)))
+        "knight-ready" -> StartScreen(StartPage(listOf(knight, colour)))
+        "knight" -> KnightScreen(knightView)
+        "knight-wrong" -> KnightScreen(
+            knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
+                message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f),
+        )
+        else -> QuizScreen(square)
     }
 }

@@ -174,7 +174,7 @@ fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean): QuizView {
 
 /** Share of the listening time that is left; runs down frame by frame while listening. */
 @Composable
-private fun listenLeft(stage: Stage, listening: Boolean): Float {
+internal fun listenLeft(stage: Stage, listening: Boolean): Float {
     if (stage !is Stage.Listening || !listening) return 1f
     var now by remember(stage) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(stage) {

@@ -43,16 +43,20 @@ import org.lcarsng.blindchess.shared.QuizColors
 import org.lcarsng.blindchess.shared.QuizView
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Settings
-import org.lcarsng.blindchess.shared.StartActions
-import org.lcarsng.blindchess.shared.StartView
 import org.lcarsng.blindchess.shared.LastQuizStore
 import org.lcarsng.blindchess.shared.StoredHighscores
 import org.lcarsng.blindchess.shared.Tone
-import org.lcarsng.blindchess.shared.lastGame
 import org.lcarsng.blindchess.vosk.VOSK_MODEL_DE
 import org.lcarsng.blindchess.vosk.VoskListener
 import org.lcarsng.blindchess.vosk.VoskModel
 import org.lcarsng.blindchess.shared.quizView
+import org.lcarsng.blindchess.shared.KnightActions
+import org.lcarsng.blindchess.shared.KnightView
+import org.lcarsng.blindchess.shared.QuizEntry
+import org.lcarsng.blindchess.shared.StartPage
+import org.lcarsng.blindchess.shared.StartPageActions
+import org.lcarsng.blindchess.shared.knightView
+import org.lcarsng.blindchess.shared.startPage
 
 /** Everything is wired by hand here; the app object lives as long as the process. */
 class BlindChessWatchApp : Application() {
@@ -101,7 +105,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings shows a screen with made-up
+        // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings|knight|knight-wrong shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
         val demo = intent.getStringExtra("demo")
@@ -147,14 +151,8 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun App() {
-        // Only the square colour quiz has screens so far; the knight quiz follows.
-        val session by game.position.session.collectAsState()
         val active by game.active.collectAsState()
         val playing by game.playing.collectAsState()
-        val result by game.position.result.collectAsState()
-        val problem by game.problem.collectAsState()
-        val highscores by game.highscores.all.collectAsState(Highscores.NONE)
-        val highscore = highscores[QuizKind.POSITION]
         val chosen by game.settings.settings.collectAsState(Settings())
 
         // A sleeping watch stalls speaking and listening (measured 01.12.2026): stay awake
@@ -167,30 +165,30 @@ class MainActivity : ComponentActivity() {
         var settingsOpen by remember { mutableStateOf(false) }
         BackHandler(enabled = settingsOpen && !playing) { settingsOpen = false }
 
-        val current = session
-        if (current != null && active == QuizKind.POSITION) {
-            val quiz by current.state.collectAsState()
-            val stage by current.stage.collectAsState()
-            WatchQuiz(
-                quizView(quiz, stage, chosen.listen),
-                QuizActions(white = { game.press(Command.WHITE) }, black = { game.press(Command.BLACK) }),
-            )
-        } else {
-            val quiz = current?.state?.collectAsState()?.value
-            val view = StartView(
-                highscore = highscore,
-                lastGame = lastGame(quiz, result),
-                lastGameTone = if (result?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
-                resumable = quiz != null && !quiz.isFinished,
-                listen = chosen.listen,
-                problem = problem?.let { stringResource(R.string.voice_error, it) },
-            )
-            val actions = StartActions(
-                play = { play(QuizKind.POSITION) },
-                newGame = { game.newGame(QuizKind.POSITION) },
-                listen = { lifecycleScope.launch { game.settings.setListen(it) } },
-            )
-            if (settingsOpen) WatchSettings(view, actions) else WatchStart(view, actions) { settingsOpen = true }
+        val position = game.position.session.collectAsState().value
+        val knight = game.knight.session.collectAsState().value
+        when {
+            active == QuizKind.POSITION && position != null -> {
+                val quiz by position.state.collectAsState()
+                val stage by position.stage.collectAsState()
+                WatchQuiz(
+                    quizView(quiz, stage, chosen.listen),
+                    QuizActions(white = { game.press(Command.WHITE) }, black = { game.press(Command.BLACK) }),
+                )
+            }
+            active == QuizKind.KNIGHT && knight != null -> {
+                val quiz by knight.state.collectAsState()
+                val stage by knight.stage.collectAsState()
+                WatchKnight(
+                    knightView(quiz, stage, chosen.listen),
+                    KnightActions(repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }),
+                )
+            }
+            settingsOpen -> WatchSettings(chosen.listen) { lifecycleScope.launch { game.settings.setListen(it) } }
+            else -> WatchStart(
+                startPage(game, chosen.listen),
+                StartPageActions(play = ::play, newGame = game::newGame),
+            ) { settingsOpen = true }
         }
     }
 
@@ -216,14 +214,16 @@ private fun Themed(content: @Composable () -> Unit) {
 /** A screen with made-up content, for screenshots. */
 @Composable
 private fun DemoScreen(demo: String) {
-    if (demo.startsWith("knight-")) return WatchKnightDemoScreen(demo.removePrefix("knight-"))
-    if (demo.startsWith("select-")) {
-        WatchSelectDemo(demo.removePrefix("select-"))
-        return
-    }
+    val colour = QuizEntry(QuizKind.POSITION, stringResource(R.string.quiz_square_colour), 105)
+    val knight = QuizEntry(QuizKind.KNIGHT, stringResource(R.string.quiz_knight), 0)
     val quiz = QuizView(
         square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
         phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,
+    )
+    val knightView = KnightView(
+        knight = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
+        found = listOf("c3", "d6", "f2"), wrong = emptyList(), targets = 8,
+        phase = Phase.LISTENING, message = stringResource(R.string.knight_found_of, 3, 8), tone = Tone.GOOD, listenLeft = 0.62f,
     )
     when (demo) {
         "wrong" -> WatchQuiz(
@@ -232,10 +232,15 @@ private fun DemoScreen(demo: String) {
                 message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
             ),
         )
-        "ready" -> WatchStart(StartView(highscore = 105))
-        "settings" -> WatchSettings(StartView(highscore = 105))
-        "start" -> WatchStart(StartView(highscore = 105, lastGame = stringResource(R.string.finished_bonus, 95, 20)))
-        "paused" -> WatchStart(StartView(highscore = 105, lastGame = stringResource(R.string.paused_at, 25), resumable = true))
+        "ready" -> WatchStart(StartPage(listOf(colour, knight)))
+        "settings" -> WatchSettings(true)
+        "start" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.finished_bonus, 95, 20)), knight)))
+        "paused" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight)))
+        "knight" -> WatchKnight(knightView)
+        "knight-wrong" -> WatchKnight(
+            knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
+                message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f),
+        )
         else -> WatchQuiz(quiz)
     }
 }

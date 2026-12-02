@@ -1,6 +1,12 @@
 package org.lcarsng.blindchess.app
 
 import androidx.compose.foundation.Canvas
+import org.lcarsng.blindchess.shared.StartPageActions
+import org.lcarsng.blindchess.shared.StartPage
+import org.lcarsng.blindchess.shared.KnightView
+import org.lcarsng.blindchess.shared.KnightActions
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,8 +42,6 @@ import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizView
 import org.lcarsng.blindchess.shared.R
-import org.lcarsng.blindchess.shared.StartActions
-import org.lcarsng.blindchess.shared.StartView
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.toneColor
 
@@ -88,42 +92,39 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions()) = Watch {
     }
 }
 
-// --- Start: highscore small on top, a large start, the settings on a page of their own (user
-// 02.12.2026: variant C of the matrix 2026-12-02_uhr-start-varianten.png in the documentation
-// repository) ------------------------------------------------------------------------------------
+// --- Start: one large button per quiz, the one played last on top, highscore inside; the
+// settings on a page of their own (user 02.12.2026: variant A of the matrix
+// 2026-12-02_uhr-auswahl-varianten.png in the documentation repository) ------------------------
 
-/** A large filled button, found without looking. */
+/** The start: a button per quiz, under them "new" for a paused game and the settings. */
 @Composable
-private fun BigButton(text: String, modifier: Modifier, onClick: () -> Unit) {
-    val colors = LocalQuizColors.current
-    Box(
-        modifier.clip(RoundedCornerShape(50)).background(colors.accent).clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Label(text.uppercase(), 30.sp, colors.onAccent, weight = FontWeight.SemiBold) }
-}
-
-/** Highscore in one line and the last game (or "ready") under it. */
-@Composable
-private fun SmallHighscore(view: StartView) {
-    val colors = LocalQuizColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Label(stringResource(R.string.highscore).uppercase(), 12.sp, colors.dim)
-        Label("${view.highscore}", 26.sp, weight = FontWeight.SemiBold)
-    }
-    Label((view.lastGame ?: stringResource(R.string.ready)).uppercase(), 11.sp, toneColor(view.lastGameTone))
-}
-
-/** The start: a large button for start or resume, and a button to the settings. */
-@Composable
-fun WatchStart(view: StartView, actions: StartActions = StartActions(), openSettings: () -> Unit = {}) = Watch {
+fun WatchStart(page: StartPage, actions: StartPageActions = StartPageActions(), openSettings: () -> Unit = {}) = Watch {
     val d = maxWidth
+    val colors = LocalQuizColors.current
+    val first = page.entries.first()
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        SmallHighscore(view)
-        view.problem?.let { Label(it, 10.sp, LocalQuizColors.current.bad, modifier = Modifier.width(d * 0.7f)) }
-        BigButton(stringResource(if (view.resumable) R.string.resume else R.string.start), Modifier.width(d * 0.74f).height(d * 0.3f), actions.play)
+        // The game that just ended or is paused, above the buttons.
+        first.note?.let { Label(it.uppercase(), 11.sp, toneColor(first.noteTone), modifier = Modifier.width(d * 0.7f)) }
+        page.problem?.let { Label(it, 10.sp, colors.bad, modifier = Modifier.width(d * 0.7f)) }
+        page.entries.forEach { entry ->
+            Box(
+                Modifier.width(d * 0.8f).height(d * 0.25f).clip(RoundedCornerShape(50)).background(colors.accent)
+                    .clickable(role = Role.Button) { actions.play(entry.kind) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Label(entry.name.uppercase(), 24.sp, colors.onAccent, weight = FontWeight.SemiBold)
+                    Label(
+                        if (entry.resumable) stringResource(R.string.resume).uppercase()
+                        else "${stringResource(R.string.highscore).uppercase()} ${entry.highscore}",
+                        11.sp, colors.onAccent.copy(alpha = 0.75f),
+                    )
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (view.resumable) {
-                Pill(stringResource(R.string.new_game_short).uppercase(), Modifier.width(d * 0.22f), height = 30.dp, size = 12.sp, onClick = actions.newGame)
+            if (first.resumable) {
+                Pill(stringResource(R.string.new_game_short).uppercase(), Modifier.width(d * 0.22f), height = 30.dp, size = 12.sp) { actions.newGame(first.kind) }
             }
             Pill(stringResource(R.string.settings).uppercase(), Modifier.width(d * 0.4f), height = 30.dp, size = 12.sp, onClick = openSettings)
         }
@@ -132,15 +133,50 @@ fun WatchStart(view: StartView, actions: StartActions = StartActions(), openSett
 
 /** The settings page; a tap moves on to the next value, back with the back gesture. */
 @Composable
-fun WatchSettings(view: StartView, actions: StartActions = StartActions()) = Watch {
+fun WatchSettings(listen: Boolean, setListen: (Boolean) -> Unit = {}) = Watch {
     val d = maxWidth
     val colors = LocalQuizColors.current
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Label(stringResource(R.string.settings).uppercase(), 13.sp, colors.accent)
         Label(stringResource(R.string.setting_answers).uppercase(), 11.sp, colors.dim)
         Pill(
-            stringResource(if (view.listen) R.string.answers_voice else R.string.answers_buttons).uppercase(),
+            stringResource(if (listen) R.string.answers_voice else R.string.answers_buttons).uppercase(),
             Modifier.width(d * 0.66f), height = 40.dp, size = 15.sp,
-        ) { actions.listen(!view.listen) }
+        ) { setListen(!listen) }
+    }
+}
+
+// --- The knight quiz: like the square colour quiz -- ring, the knight's square large, the
+// squares found so far as text, two buttons (user 02.12.2026: variant A of the matrix
+// 2026-12-02_uhr-springer-varianten.png in the documentation repository) ----------------------
+
+@Composable
+fun WatchKnight(view: KnightView, actions: KnightActions = KnightActions()) = Watch {
+    val d = maxWidth
+    val colors = LocalQuizColors.current
+    val ring = when (view.tone) {
+        Tone.GOOD -> colors.good
+        Tone.BAD -> colors.bad
+        Tone.NEUTRAL -> colors.accent
+    }
+    Canvas(Modifier.fillMaxSize().padding(2.dp)) {
+        val w = 7.dp.toPx()
+        val arc = Size(size.width - w, size.height - w)
+        drawArc(colors.line, 0f, 360f, false, Offset(w / 2, w / 2), arc, style = Stroke(w))
+        drawArc(ring, -90f, 360f * view.listenLeft, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
+    }
+    val status = "${stringResource(R.string.round_short)} ${view.round}/${view.rounds}  ·  ${view.points} ${stringResource(R.string.points_short)}  ·  ${stringResource(R.string.mistakes_short)} ${view.mistakes}/${view.maxMistakes}"
+    Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
+    Column(Modifier.align(BiasAlignment(0f, -0.1f)), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            BasicText("\u265E", style = TextStyle(fontSize = 40.sp, color = colors.accent, lineHeight = 40.sp))
+            Label(view.knight, 56.sp, weight = FontWeight.SemiBold)
+        }
+        Label(view.message.uppercase(), 13.sp, toneColor(view.tone), modifier = Modifier.width(d * 0.76f))
+        Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
+    }
+    Row(Modifier.align(BiasAlignment(0f, 0.66f)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
+        Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
     }
 }

@@ -9,6 +9,12 @@
     <string name="quiz_knight">Knight</string>
     <string name="choose_quiz">Quiz</string>
     <string name="not_played">Not played yet</string>
+    <string name="knight_found_of">Correct · %1$d of %2$d</string>
+    <string name="knight_wrong">Wrong · %1$s</string>
+    <string name="knight_all_found">All %1$d found</string>
+    <string name="knight_already">Already found · %1$s</string>
+    <string name="knight_missed">Missed · %1$s</string>
+    <string name="skip_short">Skip</string>
     <string name="round">Round</string>
     <string name="points">Points</string>
     <string name="mistakes">Mistakes</string>
