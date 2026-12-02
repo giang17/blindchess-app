@@ -49,7 +49,11 @@ internal class SquareProbe(
         val speaker = TtsSpeaker(context, Language.GERMAN, trace = true)
         val vosk = if (engine == "vosk") {
             val end = intent.getFloatExtra("voskend", 0f).takeIf { it > 0f }
-            val model = mapOf(Language.GERMAN to VoskModel.fromAssets(context, VOSK_MODEL_DE))
+            // Extra `model`: a directory in files/ copied there with adb and run-as (the phone has no model
+            // in its assets); without it the model of the watch app's assets.
+            val source = intent.getStringExtra("model")?.let { VoskModel.at(java.io.File(context.filesDir, it)) }
+                ?: VoskModel.fromAssets(context, VOSK_MODEL_DE)
+            val model = mapOf(Language.GERMAN to source)
             if (end != null) VoskListener(model, ElapsedRealtimeClock, endSilence = end, trace = true)
             else VoskListener(model, ElapsedRealtimeClock, trace = true)
         } else {
