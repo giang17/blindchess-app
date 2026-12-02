@@ -1,6 +1,3 @@
 <resources>
     <string name="app_name">Blindschach</string>
-    <string name="square_color">%1$s ist %2$s</string>
-    <string name="white">weiß</string>
-    <string name="black">schwarz</string>
 </resources>

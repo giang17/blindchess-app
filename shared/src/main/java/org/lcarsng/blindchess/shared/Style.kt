@@ -53,10 +53,11 @@ data class QuizColors(
     val light: Boolean,
 ) {
     companion object {
-        fun of(context: Context): QuizColors {
+        /** [dark] null follows the system; a watch reports "light" and needs true. */
+        fun of(context: Context, dark: Boolean? = null): QuizColors {
             fun system(id: Int) = Color(context.getColor(id))
-            val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-                Configuration.UI_MODE_NIGHT_YES
+            val night = dark ?: (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+                Configuration.UI_MODE_NIGHT_YES)
             return if (night) {
                 QuizColors(
                     card = system(android.R.color.system_accent2_800),
