@@ -103,6 +103,20 @@ class SquareParserTest {
         assertEquals(squares("b3", "e5"), de.parse("Berta drei und e fünf"))
     }
 
+    /** How Google offline wrote the names on the phone (02.12.2026). */
+    @Test
+    fun germanNamesAsGoogleWritesThem() {
+        assertEquals(squares("g3"), de.parse(listOf("Gustaf 3")))
+        assertEquals(squares("e5"), de.parse(listOf("E-Mail 5", "E-Mail fünf", "E-Mail")))
+        assertEquals(squares("e3"), de.parse(listOf("E-Mail 3", "Emil 3", "email 3")))
+        assertEquals(squares("c5"), de.parse(listOf("Caesar 5", "ca 5", "ca fünf")))
+        assertEquals(squares("b3"), de.parse(listOf("Berta 3", "Bertha 3", "Bertha drei")))
+        assertEquals(squares("f1"), de.parse(listOf("Friedrich 1")))
+        // "e mail" alone is no square, and a lone "mail" changes nothing
+        assertEquals(null, de.parse("E-Mail"))
+        assertEquals(squares("e5"), de.parse("e fünf mail"))
+    }
+
     /** The list measured on the watch (probe `LETTER_SETS["both"]`, 02.12.2026). */
     private val measuredGerman: Set<String> =
         "abcdefgh".toList().zip(listOf("anton", "berta", "cäsar", "dora", "emil", "friedrich", "gustav", "heinrich"))

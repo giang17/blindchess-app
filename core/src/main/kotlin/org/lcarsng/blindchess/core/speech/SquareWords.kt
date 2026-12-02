@@ -24,12 +24,20 @@ class Spellings(val spoken: List<String>, val heard: List<String> = emptyList())
  * and with the name, and 2 also as "zwo" (144 phrases). The model does not know "ef", "eff",
  * "beh", "deh"; "geh", "hah", "zeh" in the grammar drew other letters. They are only understood.
  *
+ * Google offline on the phone (`docs/messungen/2026-12-02-felder-handy.md`) wrote the names as
+ * "Gustaf", "Caesar", "Bertha" and "Emil" as "E-Mail" (second run: 14 of 16 understood, all 16
+ * with "Gustaf" and "E-Mail" added).
+ *
  * English is not measured; its grammar is the canonical form only.
+ *
+ * @param joined word sequences a recognizer writes for one word, normalised like [words]
+ *   ("E-Mail" -> "e", "mail" for "emil")
  */
 class SquareWords private constructor(
     val language: Language,
     private val files: List<Spellings>,
     private val ranks: List<Spellings>,
+    private val joined: Map<List<String>, String> = emptyMap(),
 ) {
     init {
         require(files.size == 8 && ranks.size == 8) { "need 8 files and 8 ranks" }
@@ -57,6 +65,23 @@ class SquareWords private constructor(
     /** The file (0..7) a normalised word names, also the letter itself; null if none. */
     internal fun file(word: String): Int? = fileOf[word]
 
+    /** [heard] with the word sequences of [joined] replaced by their one word. */
+    internal fun join(heard: List<String>): List<String> {
+        if (joined.isEmpty()) return heard
+        val out = ArrayList<String>(heard.size)
+        var i = 0
+        while (i < heard.size) {
+            val match = joined.entries.firstOrNull { (seq, _) -> heard.subList(i, minOf(heard.size, i + seq.size)) == seq }
+            if (match != null) {
+                out += match.value
+                i += match.key.size
+            } else {
+                out += heard[i++]
+            }
+        }
+        return out
+    }
+
     /** The rank (0..7) a normalised word names, also the digit itself; null if none. */
     internal fun rank(word: String): Int? = rankOf[word]
 
@@ -71,9 +96,9 @@ class SquareWords private constructor(
                 Spellings(listOf("b", "berta"), listOf("be", "beh", "bertha")),
                 Spellings(listOf("c", "cäsar"), listOf("ce", "ze", "zeh", "tse", "tseh", "zäsar")),
                 Spellings(listOf("d", "dora"), listOf("de", "deh", "dee")),
-                Spellings(listOf("e", "emil"), listOf("eh")),
+                Spellings(listOf("e", "emil"), listOf("eh", "email")),
                 Spellings(listOf("f", "friedrich"), listOf("ef", "eff")),
-                Spellings(listOf("g", "gustav"), listOf("ge", "geh")),
+                Spellings(listOf("g", "gustav"), listOf("ge", "geh", "gustaf")),
                 Spellings(listOf("h", "heinrich"), listOf("ha", "hah")),
             ),
             ranks = listOf(
@@ -86,6 +111,7 @@ class SquareWords private constructor(
                 Spellings(listOf("sieben")),
                 Spellings(listOf("acht")),
             ),
+            joined = mapOf(listOf("e", "mail") to "emil"),
         )
 
         val ENGLISH = SquareWords(

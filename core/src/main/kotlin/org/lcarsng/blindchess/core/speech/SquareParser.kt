@@ -33,7 +33,7 @@ class SquareParser(vocabulary: Vocabulary) {
     /** The answer [text] gives; null if it names nothing or is ambiguous. */
     fun parse(text: String): SquareAnswer? {
         val heard = words(text)
-        val squares = squaresIn(heard)
+        val squares = squaresIn(squareWords.join(heard))
         val said = commands.commandsIn(heard)
         return when {
             squares.isNotEmpty() && said.isEmpty() -> SquareAnswer.Squares(squares)
