@@ -13,9 +13,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -65,7 +68,9 @@ class MainActivity : ComponentActivity() {
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            setContent { Themed { DemoScreen(demo) } }
+            // --es palette light|dark: that palette instead of the one of the system.
+            val palette = intent.getStringExtra("palette")
+            setContent { Themed(palette) { DemoScreen(demo) } }
             return
         }
         lifecycleScope.launch {
@@ -144,8 +149,22 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Themed(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalQuizColors provides QuizColors.of(LocalContext.current), content = content)
+private fun Themed(palette: String? = null, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val colors = QuizColors.of(context, dark = palette?.let { it == "dark" })
+    // Bars: icons dark on a light palette (the demo can differ from the system), and no light
+    // veil of the system behind the navigation bar, so the screen colour reaches the edge.
+    val view = LocalView.current
+    SideEffect {
+        (context as? ComponentActivity)?.window?.let {
+            it.isNavigationBarContrastEnforced = false
+            WindowCompat.getInsetsController(it, view).apply {
+                isAppearanceLightStatusBars = colors.light
+                isAppearanceLightNavigationBars = colors.light
+            }
+        }
+    }
+    CompositionLocalProvider(LocalQuizColors provides colors, content = content)
 }
 
 /** A screen with made-up content, for screenshots. */

@@ -55,36 +55,42 @@ data class QuizColors(
     companion object {
         /** [dark] null follows the system; a watch reports "light" and needs true. */
         fun of(context: Context, dark: Boolean? = null): QuizColors {
-            fun system(id: Int) = Color(context.getColor(id))
             val night = dark ?: (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
                 Configuration.UI_MODE_NIGHT_YES)
-            return if (night) {
-                QuizColors(
-                    card = system(android.R.color.system_accent2_800),
-                    outer = system(android.R.color.system_accent2_900),
-                    line = system(android.R.color.system_accent2_700),
-                    accent = system(android.R.color.system_accent1_200),
-                    text = Color(0xFFFEFEFE),
-                    dim = system(android.R.color.system_accent2_300),
-                    onAccent = Color.Black,
-                    good = Color(0xFF9BE28F),
-                    bad = Color(0xFFFF9A8C),
-                    light = false,
-                )
-            } else {
-                QuizColors(
-                    card = system(android.R.color.system_accent2_50),
-                    outer = system(android.R.color.system_accent2_100),
-                    line = system(android.R.color.system_accent2_200),
-                    accent = system(android.R.color.system_accent1_600),
-                    text = system(android.R.color.system_neutral1_900),
-                    dim = system(android.R.color.system_accent2_600),
-                    onAccent = system(android.R.color.system_accent1_0),
-                    good = Color(0xFF2E7D32),
-                    bad = Color(0xFFC62828),
-                    light = true,
-                )
-            }
+            return if (night) dark(context) else light(context)
+        }
+
+        private fun dark(context: Context): QuizColors {
+            fun system(id: Int) = Color(context.getColor(id))
+            return QuizColors(
+                card = system(android.R.color.system_accent2_800),
+                outer = system(android.R.color.system_accent2_900),
+                line = system(android.R.color.system_accent2_700),
+                accent = system(android.R.color.system_accent1_200),
+                text = Color(0xFFFEFEFE),
+                dim = system(android.R.color.system_accent2_300),
+                onAccent = Color.Black,
+                good = Color(0xFF9BE28F),
+                bad = Color(0xFFFF9A8C),
+                light = false,
+            )
+        }
+
+        /** Light: boxes pale on a stronger tint of the wallpaper colour (variant C, 02.12.2026). */
+        private fun light(context: Context): QuizColors {
+            fun system(id: Int) = Color(context.getColor(id))
+            return QuizColors(
+                card = system(android.R.color.system_accent2_50),
+                outer = system(android.R.color.system_accent2_200),
+                line = system(android.R.color.system_accent2_400),
+                accent = system(android.R.color.system_accent1_700),
+                text = system(android.R.color.system_neutral1_900),
+                dim = system(android.R.color.system_accent2_700),
+                onAccent = Color.White,
+                good = Color(0xFF2E7D32),
+                bad = Color(0xFFC62828),
+                light = true,
+            )
         }
     }
 }
