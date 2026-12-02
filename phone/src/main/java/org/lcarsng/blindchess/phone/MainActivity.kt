@@ -96,6 +96,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         game.pause()
+        // A demo screen must not stay behind: opened again from the launcher, the task would
+        // show the made-up screen instead of the app (seen on the watch 02.12.2026).
+        if (intent.getStringExtra("demo") != null) finish()
         super.onStop()
     }
 
