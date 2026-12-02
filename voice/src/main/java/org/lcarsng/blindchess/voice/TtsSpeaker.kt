@@ -89,15 +89,25 @@ class TtsSpeaker(
         waiting.remove(utteranceId)?.resumeWithException(VoiceException("speech output failed: $why"))
     }
 
+    @Volatile
+    private var warm = false
+
     /**
      * Starts the engine and loads the voice by speaking a short text without sound. Call when
      * the quiz opens: measured 01.12.2026, the first utterance is late by up to 3.7 s on the watch.
+     *
+     * Only once, and queued behind what is being spoken: a warm-up that flushed the queue cut off
+     * a question that had already started ("speech output failed: stopped", watch 02.12.2026).
      */
-    suspend fun warmUp() = utter("a", 0f)
+    suspend fun warmUp() {
+        if (warm) return
+        utter("a", 0f, TextToSpeech.QUEUE_ADD)
+        warm = true
+    }
 
-    override suspend fun speak(text: String) = utter(text, volume)
+    override suspend fun speak(text: String) = utter(text, volume, TextToSpeech.QUEUE_FLUSH)
 
-    private suspend fun utter(text: String, volume: Float) {
+    private suspend fun utter(text: String, volume: Float, queue: Int) {
         val tts = ready.await()
         val id = "u${ids.incrementAndGet()}"
         if (trace) trace("tts_speak", JSONObject().put("id", id).put("at", SystemClock.elapsedRealtime()).put("text", text))
@@ -105,7 +115,7 @@ class TtsSpeaker(
             waiting[id] = caller
             caller.invokeOnCancellation { if (waiting.remove(id) != null) tts.stop() }
             val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
-            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, id) != TextToSpeech.SUCCESS) {
+            if (tts.speak(text, queue, params, id) != TextToSpeech.SUCCESS) {
                 failed(id, "engine refused")
             }
         }

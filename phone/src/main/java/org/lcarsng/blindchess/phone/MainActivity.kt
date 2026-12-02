@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.shared.Game
@@ -76,7 +77,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            game.settings.settings.collect {
+            // Only on a change of the settings, not on every write to the store (highscore).
+            game.settings.settings.distinctUntilChanged().collect {
                 settings = it
                 game.warmUp(it.languageFor())
             }

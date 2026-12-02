@@ -60,8 +60,9 @@ class Game(private val context: Context) {
     private fun speaker(language: Language) =
         speakers.getOrPut(language) { TtsSpeaker(context, language, trace = trace) }
 
-    /** Loads the voice, so the first question is not late. */
+    /** Loads the voice, so the first question is not late. Not during a game. */
     fun warmUp(language: Language) {
+        if (job != null) return
         scope.launch {
             try {
                 speaker(language).warmUp()

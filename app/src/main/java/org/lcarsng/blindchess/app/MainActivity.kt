@@ -96,7 +96,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            game.settings.settings.collect {
+            // Only on a change of the settings, not on every write to the store (highscore).
+            game.settings.settings.distinctUntilChanged().collect {
                 settings = it
                 // The voice needs 6 to 9 s to load on a watch: start as soon as the app opens.
                 game.warmUp(it.languageFor())
