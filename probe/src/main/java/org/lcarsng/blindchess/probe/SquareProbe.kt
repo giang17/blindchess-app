@@ -25,7 +25,7 @@ import kotlin.time.Duration.Companion.seconds
  * what was heard; nothing is evaluated here.
  *
  * Extras: `engine` vosk (default; grammar of the 64 squares in German, see [germanSquarePhrases])
- * or android (system recognizer, no square biasing), `letters` for vosk: single (default, the
+ * or android (system recognizer, biased with the squares of `Vocabulary.squares`), `letters` for vosk: single (default, the
  * letters "a".."h" as words), spelled ("be", "zeh", "geh" ...), names (Anton, Berta ...) or both
  * (single letters and names),
  * `targets` comma separated (default [DEFAULT_TARGETS]), `timeout` seconds (8), `voskend`.
@@ -64,7 +64,7 @@ internal class SquareProbe(
                     speaker.speak("Sag $target.")
                     val asked = ElapsedRealtimeClock.nowMillis()
                     val heard = vosk?.listen(phrases, Language.GERMAN, timeout)
-                        ?: android!!.listen(Vocabulary.GERMAN, timeout)
+                        ?: android!!.listen(Vocabulary.squares(Language.GERMAN), timeout)
                     val line = JSONObject().put("target", target)
                     when (heard) {
                         is Heard.Speech -> line.put("texts", JSONArray(heard.candidates.map { it.text }))
