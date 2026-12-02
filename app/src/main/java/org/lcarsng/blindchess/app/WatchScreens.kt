@@ -2,45 +2,41 @@ package org.lcarsng.blindchess.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizView
 import org.lcarsng.blindchess.shared.R
+import org.lcarsng.blindchess.shared.StartActions
+import org.lcarsng.blindchess.shared.StartView
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.toneColor
 
-// Layouts of the quiz for a round watch, for comparison. Sizes follow the screen.
+// The screens of the watch app. Sizes follow the round screen.
 
 @Composable
 private fun Watch(content: @Composable BoxWithConstraintsScope.() -> Unit) {
@@ -69,10 +65,11 @@ private fun Ring(view: QuizView, modifier: Modifier, width: Dp) {
     }
 }
 
-// --- A: ring at the edge, two buttons below ----------------------------------------------------
+// --- The quiz: ring at the edge, the square, two buttons (user 02.12.2026: variant A of the
+// matrix 2026-12-02_uhr-quiz-varianten.png in the documentation repository) ----------------------
 
 @Composable
-fun WatchQuizA(view: QuizView, actions: QuizActions = QuizActions()) = Watch {
+fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions()) = Watch {
     val d = maxWidth
     Ring(view, Modifier.fillMaxSize().padding(2.dp), 7.dp)
     Label(status(view).uppercase(), 12.sp, LocalQuizColors.current.dim, modifier = Modifier.align(BiasAlignment(0f, -0.62f)))
@@ -86,39 +83,42 @@ fun WatchQuizA(view: QuizView, actions: QuizActions = QuizActions()) = Watch {
     }
 }
 
-// --- B: the two halves of the screen are the answers -------------------------------------------
+// --- Start: highscore, last game, start, settings ------------------------------------------------
 
 @Composable
-fun WatchQuizB(view: QuizView, actions: QuizActions = QuizActions()) = Watch {
+fun WatchStart(view: StartView, actions: StartActions = StartActions()) = Watch {
     val d = maxWidth
-    val light = Color(0xFFF3F0E8)
-    val dark = Color(0xFF16181C)
-    Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxHeight().background(light).clickable(role = Role.Button, onClick = actions.white)) {
-            Label(stringResource(R.string.white).uppercase(), 14.sp, dark, modifier = Modifier.align(BiasAlignment(0.35f, 0.8f)))
+    val colors = LocalQuizColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Label(stringResource(R.string.highscore).uppercase(), 12.sp, colors.dim)
+        Label("${view.highscore}", 50.sp, weight = FontWeight.SemiBold)
+        view.lastGame?.let { Label(it.uppercase(), 12.sp, toneColor(view.lastGameTone)) }
+        view.problem?.let { Label(it, 10.sp, colors.bad, modifier = Modifier.width(d * 0.7f)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (view.resumable) {
+                Pill(stringResource(R.string.new_game_short).uppercase(), Modifier.width(d * 0.26f), height = 38.dp, size = 15.sp, onClick = actions.newGame)
+                Pill(stringResource(R.string.resume).uppercase(), Modifier.width(d * 0.34f), filled = true, height = 38.dp, size = 16.sp, onClick = actions.play)
+            } else {
+                Pill(stringResource(R.string.start).uppercase(), Modifier.width(d * 0.5f), filled = true, height = 38.dp, size = 17.sp, onClick = actions.play)
+            }
         }
-        Box(Modifier.weight(1f).fillMaxHeight().background(dark).clickable(role = Role.Button, onClick = actions.black)) {
-            Label(stringResource(R.string.black).uppercase(), 14.sp, light, modifier = Modifier.align(BiasAlignment(-0.35f, 0.8f)))
+        // Settings: a tap moves on to the next value.
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val language = when (view.language) {
+                null -> stringResource(R.string.language_system)
+                Language.GERMAN -> "Deutsch"
+                Language.ENGLISH -> "English"
+            }
+            val next = when (view.language) {
+                null -> Language.GERMAN
+                Language.GERMAN -> Language.ENGLISH
+                Language.ENGLISH -> null
+            }
+            Pill(language.uppercase(), Modifier.width(d * 0.27f), height = 30.dp, size = 12.sp) { actions.language(next) }
+            Pill(
+                stringResource(if (view.listen) R.string.answers_voice_short else R.string.answers_buttons_short).uppercase(),
+                Modifier.width(d * 0.27f), height = 30.dp, size = 12.sp,
+            ) { actions.listen(!view.listen) }
         }
     }
-    Box(Modifier.size(d * 0.66f).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) {
-        Ring(view, Modifier.fillMaxSize(), 6.dp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Label(status(view).uppercase(), 9.sp, LocalQuizColors.current.dim)
-            Label(view.square, 50.sp, weight = FontWeight.SemiBold)
-            Label(view.message.uppercase(), 10.sp, toneColor(view.tone))
-        }
-    }
-}
-
-// --- C: only the ring and the square; answers by voice -----------------------------------------
-
-@Composable
-fun WatchQuizC(view: QuizView, actions: QuizActions = QuizActions()) = Watch {
-    Ring(view, Modifier.fillMaxSize().padding(2.dp), 7.dp)
-    Column(Modifier.align(BiasAlignment(0f, -0.1f)), horizontalAlignment = Alignment.CenterHorizontally) {
-        Label(view.square, 88.sp, weight = FontWeight.SemiBold)
-        Label(view.message.uppercase(), 15.sp, toneColor(view.tone))
-    }
-    Label(status(view).uppercase(), 12.sp, LocalQuizColors.current.dim, modifier = Modifier.align(BiasAlignment(0f, 0.66f)))
 }

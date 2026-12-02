@@ -1,55 +1,151 @@
 package org.lcarsng.blindchess.app
 
+import android.Manifest
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.shared.Game
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Phase
+import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizColors
 import org.lcarsng.blindchess.shared.QuizView
 import org.lcarsng.blindchess.shared.R
+import org.lcarsng.blindchess.shared.Settings
+import org.lcarsng.blindchess.shared.StartActions
+import org.lcarsng.blindchess.shared.StartView
 import org.lcarsng.blindchess.shared.Tone
+import org.lcarsng.blindchess.shared.lastGame
+import org.lcarsng.blindchess.shared.quizView
 
 /** Everything is wired by hand here; the app object lives as long as the process. */
 class BlindChessWatchApp : Application() {
     val game by lazy { Game(this) }
 }
 
-/** The watch app. For now it shows layouts with made-up content for comparison (debug builds). */
+/**
+ * The watch app: a start screen and the quiz screen on the same game as the phone app
+ * ([Game]). The back gesture pauses a game.
+ */
 class MainActivity : ComponentActivity() {
 
+    private val game get() = (application as BlindChessWatchApp).game
+    private var settings = Settings()
     private var wifi: ConnectivityManager.NetworkCallback? = null
+
+    private val askForMicrophone =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) game.problem.value = getString(R.string.microphone_needed)
+            game.play(settings.languageFor(), listen = granted)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        // Design comparisons (debug builds): --es demo ask|wrong --es variant A|B|C
-        val demo = intent.getStringExtra("demo") ?: "ask"
-        val variant = intent.getStringExtra("variant") ?: "A"
-        if (debug) {
-            // Screenshots need adb, and adb to a watch needs Wi-Fi and a screen that stays on.
+        // Screenshots (debug builds): --es demo ask|wrong|start|paused shows a screen with made-up
+        // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
+        // that stays on.
+        val demo = intent.getStringExtra("demo")
+        if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             setTurnScreenOn(true)
             holdWifi()
+            setContent { Themed { DemoScreen(demo) } }
+            return
         }
-        setContent { Themed { DemoScreen(demo, variant) } }
+        lifecycleScope.launch {
+            game.settings.settings.collect {
+                settings = it
+                // The voice needs 6 to 9 s to load on a watch: start as soon as the app opens.
+                game.warmUp(it.languageFor())
+            }
+        }
+        setContent { Themed { App() } }
+    }
+
+    override fun onStop() {
+        game.pause()
+        super.onStop()
     }
 
     override fun onDestroy() {
         wifi?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         super.onDestroy()
+    }
+
+    private fun play() {
+        val listen = settings.listen
+        if (!listen || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            game.play(settings.languageFor(), listen)
+        } else {
+            askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    @Composable
+    private fun App() {
+        val session by game.session.collectAsState()
+        val playing by game.playing.collectAsState()
+        val result by game.result.collectAsState()
+        val problem by game.problem.collectAsState()
+        val highscore by game.highscores.best.collectAsState(0)
+        val chosen by game.settings.settings.collectAsState(Settings())
+
+        // A sleeping watch stalls speaking and listening (measured 01.12.2026): stay awake
+        // during a game.
+        DisposableEffect(playing) {
+            if (playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        }
+        BackHandler(enabled = playing, onBack = game::pause)
+
+        val current = session
+        if (current != null && playing) {
+            val quiz by current.state.collectAsState()
+            val stage by current.stage.collectAsState()
+            WatchQuiz(
+                quizView(quiz, stage, chosen.listen),
+                QuizActions(white = { game.press(Command.WHITE) }, black = { game.press(Command.BLACK) }),
+            )
+        } else {
+            val quiz = current?.state?.collectAsState()?.value
+            WatchStart(
+                StartView(
+                    highscore = highscore,
+                    lastGame = lastGame(quiz, result),
+                    lastGameTone = if (result?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
+                    resumable = quiz != null && !quiz.isFinished,
+                    language = chosen.language,
+                    listen = chosen.listen,
+                    problem = problem?.let { stringResource(R.string.voice_error, it) },
+                ),
+                StartActions(
+                    play = ::play,
+                    newGame = game::newGame,
+                    language = { lifecycleScope.launch { game.settings.setLanguage(it) } },
+                    listen = { lifecycleScope.launch { game.settings.setListen(it) } },
+                ),
+            )
+        }
     }
 
     private fun holdWifi() {
@@ -64,28 +160,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** The colours of the apps on a black ground, as watches have it. */
+/** The colours of the apps on a black ground, as watches have it; a watch reports "light". */
 @Composable
 private fun Themed(content: @Composable () -> Unit) {
     val colors = QuizColors.of(LocalContext.current, dark = true).copy(outer = Color.Black, card = Color(0xFF101010))
     CompositionLocalProvider(LocalQuizColors provides colors, content = content)
 }
 
-/** A layout variant with made-up content, for screenshots. */
+/** A screen with made-up content, for screenshots. */
 @Composable
-private fun DemoScreen(demo: String, variant: String) {
-    val wrong = demo == "wrong"
-    val view = QuizView(
-        square = "e4", round = 2, rounds = 3,
-        points = if (wrong) 20 else 25, mistakes = if (wrong) 2 else 1, maxMistakes = 3,
-        phase = if (wrong) Phase.FEEDBACK else Phase.LISTENING,
-        message = if (wrong) stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)) else stringResource(R.string.listening),
-        tone = if (wrong) Tone.BAD else Tone.NEUTRAL,
-        listenLeft = if (wrong) 1f else 0.62f,
+private fun DemoScreen(demo: String) {
+    val quiz = QuizView(
+        square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
+        phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,
     )
-    when (variant) {
-        "B" -> WatchQuizB(view)
-        "C" -> WatchQuizC(view)
-        else -> WatchQuizA(view)
+    when (demo) {
+        "wrong" -> WatchQuiz(
+            quiz.copy(
+                points = 20, mistakes = 2, phase = Phase.FEEDBACK, tone = Tone.BAD, listenLeft = 1f,
+                message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
+            ),
+        )
+        "start" -> WatchStart(StartView(highscore = 105, lastGame = stringResource(R.string.finished_bonus, 95, 20)))
+        "paused" -> WatchStart(StartView(highscore = 105, lastGame = stringResource(R.string.paused_at, 25), resumable = true))
+        else -> WatchQuiz(quiz)
     }
 }

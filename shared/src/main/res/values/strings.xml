@@ -35,4 +35,7 @@
     <string name="round_short">R</string>
     <string name="points_short">P</string>
     <string name="mistakes_short">M</string>
+    <string name="answers_voice_short">Voice</string>
+    <string name="answers_buttons_short">Buttons</string>
+    <string name="new_game_short">New</string>
 </resources>
