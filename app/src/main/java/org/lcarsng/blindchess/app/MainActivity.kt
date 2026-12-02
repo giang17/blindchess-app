@@ -18,6 +18,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -45,7 +48,7 @@ class BlindChessWatchApp : Application() {
 
 /**
  * The watch app: a start screen and the quiz screen on the same game as the phone app
- * ([Game]). The back gesture pauses a game.
+ * ([Game]). The back gesture pauses a game and leaves the settings page.
  */
 class MainActivity : ComponentActivity() {
 
@@ -61,7 +64,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Screenshots (debug builds): --es demo ask|wrong|start|paused shows a screen with made-up
+        // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
         val demo = intent.getStringExtra("demo")
@@ -117,6 +120,8 @@ class MainActivity : ComponentActivity() {
             onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
         BackHandler(enabled = playing, onBack = game::pause)
+        var settingsOpen by remember { mutableStateOf(false) }
+        BackHandler(enabled = settingsOpen && !playing) { settingsOpen = false }
 
         val current = session
         if (current != null && playing) {
@@ -128,23 +133,22 @@ class MainActivity : ComponentActivity() {
             )
         } else {
             val quiz = current?.state?.collectAsState()?.value
-            WatchStart(
-                StartView(
-                    highscore = highscore,
-                    lastGame = lastGame(quiz, result),
-                    lastGameTone = if (result?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
-                    resumable = quiz != null && !quiz.isFinished,
-                    language = chosen.language,
-                    listen = chosen.listen,
-                    problem = problem?.let { stringResource(R.string.voice_error, it) },
-                ),
-                StartActions(
-                    play = ::play,
-                    newGame = game::newGame,
-                    language = { lifecycleScope.launch { game.settings.setLanguage(it) } },
-                    listen = { lifecycleScope.launch { game.settings.setListen(it) } },
-                ),
+            val view = StartView(
+                highscore = highscore,
+                lastGame = lastGame(quiz, result),
+                lastGameTone = if (result?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
+                resumable = quiz != null && !quiz.isFinished,
+                language = chosen.language,
+                listen = chosen.listen,
+                problem = problem?.let { stringResource(R.string.voice_error, it) },
             )
+            val actions = StartActions(
+                play = ::play,
+                newGame = game::newGame,
+                language = { lifecycleScope.launch { game.settings.setLanguage(it) } },
+                listen = { lifecycleScope.launch { game.settings.setListen(it) } },
+            )
+            if (settingsOpen) WatchSettings(view, actions) else WatchStart(view, actions) { settingsOpen = true }
         }
     }
 
@@ -181,6 +185,8 @@ private fun DemoScreen(demo: String) {
                 message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
             ),
         )
+        "ready" -> WatchStart(StartView(highscore = 105))
+        "settings" -> WatchSettings(StartView(highscore = 105))
         "start" -> WatchStart(StartView(highscore = 105, lastGame = stringResource(R.string.finished_bonus, 95, 20)))
         "paused" -> WatchStart(StartView(highscore = 105, lastGame = stringResource(R.string.paused_at, 25), resumable = true))
         else -> WatchQuiz(quiz)

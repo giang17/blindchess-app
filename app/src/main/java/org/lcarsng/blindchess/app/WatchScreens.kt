@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -83,42 +89,70 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions()) = Watch {
     }
 }
 
-// --- Start: highscore, last game, start, settings ------------------------------------------------
+// --- Start: highscore small on top, a large start, the settings on a page of their own (user
+// 02.12.2026: variant C of the matrix 2026-12-02_uhr-start-varianten.png in the documentation
+// repository) ------------------------------------------------------------------------------------
 
+/** The value of the language setting and the next one a tap moves on to. */
 @Composable
-fun WatchStart(view: StartView, actions: StartActions = StartActions()) = Watch {
-    val d = maxWidth
+private fun languageSetting(view: StartView): Pair<String, Language?> = when (view.language) {
+    null -> stringResource(R.string.language_system) to Language.GERMAN
+    Language.GERMAN -> "Deutsch" to Language.ENGLISH
+    Language.ENGLISH -> "English" to null
+}
+
+/** A large filled button, found without looking. */
+@Composable
+private fun BigButton(text: String, modifier: Modifier, onClick: () -> Unit) {
     val colors = LocalQuizColors.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(colors.accent).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Label(text.uppercase(), 30.sp, colors.onAccent, weight = FontWeight.SemiBold) }
+}
+
+/** Highscore in one line and the last game (or "ready") under it. */
+@Composable
+private fun SmallHighscore(view: StartView) {
+    val colors = LocalQuizColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Label(stringResource(R.string.highscore).uppercase(), 12.sp, colors.dim)
-        Label("${view.highscore}", 50.sp, weight = FontWeight.SemiBold)
-        view.lastGame?.let { Label(it.uppercase(), 12.sp, toneColor(view.lastGameTone)) }
-        view.problem?.let { Label(it, 10.sp, colors.bad, modifier = Modifier.width(d * 0.7f)) }
+        Label("${view.highscore}", 26.sp, weight = FontWeight.SemiBold)
+    }
+    Label((view.lastGame ?: stringResource(R.string.ready)).uppercase(), 11.sp, toneColor(view.lastGameTone))
+}
+
+/** The start: a large button for start or resume, and a button to the settings. */
+@Composable
+fun WatchStart(view: StartView, actions: StartActions = StartActions(), openSettings: () -> Unit = {}) = Watch {
+    val d = maxWidth
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        SmallHighscore(view)
+        view.problem?.let { Label(it, 10.sp, LocalQuizColors.current.bad, modifier = Modifier.width(d * 0.7f)) }
+        BigButton(stringResource(if (view.resumable) R.string.resume else R.string.start), Modifier.width(d * 0.74f).height(d * 0.3f), actions.play)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (view.resumable) {
-                Pill(stringResource(R.string.new_game_short).uppercase(), Modifier.width(d * 0.26f), height = 38.dp, size = 15.sp, onClick = actions.newGame)
-                Pill(stringResource(R.string.resume).uppercase(), Modifier.width(d * 0.34f), filled = true, height = 38.dp, size = 16.sp, onClick = actions.play)
-            } else {
-                Pill(stringResource(R.string.start).uppercase(), Modifier.width(d * 0.5f), filled = true, height = 38.dp, size = 17.sp, onClick = actions.play)
+                Pill(stringResource(R.string.new_game_short).uppercase(), Modifier.width(d * 0.22f), height = 30.dp, size = 12.sp, onClick = actions.newGame)
             }
+            Pill(stringResource(R.string.settings).uppercase(), Modifier.width(d * 0.4f), height = 30.dp, size = 12.sp, onClick = openSettings)
         }
-        // Settings: a tap moves on to the next value.
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val language = when (view.language) {
-                null -> stringResource(R.string.language_system)
-                Language.GERMAN -> "Deutsch"
-                Language.ENGLISH -> "English"
-            }
-            val next = when (view.language) {
-                null -> Language.GERMAN
-                Language.GERMAN -> Language.ENGLISH
-                Language.ENGLISH -> null
-            }
-            Pill(language.uppercase(), Modifier.width(d * 0.27f), height = 30.dp, size = 12.sp) { actions.language(next) }
-            Pill(
-                stringResource(if (view.listen) R.string.answers_voice_short else R.string.answers_buttons_short).uppercase(),
-                Modifier.width(d * 0.27f), height = 30.dp, size = 12.sp,
-            ) { actions.listen(!view.listen) }
-        }
+    }
+}
+
+/** The settings page; a tap moves on to the next value, back with the back gesture. */
+@Composable
+fun WatchSettings(view: StartView, actions: StartActions = StartActions()) = Watch {
+    val d = maxWidth
+    val colors = LocalQuizColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Label(stringResource(R.string.settings).uppercase(), 13.sp, colors.accent)
+        Label(stringResource(R.string.setting_language).uppercase(), 11.sp, colors.dim)
+        val (language, next) = languageSetting(view)
+        Pill(language.uppercase(), Modifier.width(d * 0.66f), height = 40.dp, size = 17.sp) { actions.language(next) }
+        Label(stringResource(R.string.setting_answers).uppercase(), 11.sp, colors.dim)
+        Pill(
+            stringResource(if (view.listen) R.string.answers_voice else R.string.answers_buttons).uppercase(),
+            Modifier.width(d * 0.66f), height = 40.dp, size = 15.sp,
+        ) { actions.listen(!view.listen) }
     }
 }
