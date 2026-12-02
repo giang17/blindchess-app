@@ -205,6 +205,10 @@ private fun Themed(content: @Composable () -> Unit) {
 /** A screen with made-up content, for screenshots. */
 @Composable
 private fun DemoScreen(demo: String) {
+    if (demo.startsWith("select-")) {
+        WatchSelectDemo(demo.removePrefix("select-"))
+        return
+    }
     val quiz = QuizView(
         square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
         phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,

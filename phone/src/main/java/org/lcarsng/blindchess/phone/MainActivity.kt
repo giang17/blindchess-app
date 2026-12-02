@@ -39,6 +39,7 @@ import org.lcarsng.blindchess.shared.StartActions
 import org.lcarsng.blindchess.phone.ui.StartScreen
 import org.lcarsng.blindchess.shared.EndView
 import org.lcarsng.blindchess.shared.endView
+import org.lcarsng.blindchess.phone.ui.SelectDemo
 import org.lcarsng.blindchess.shared.StartView
 import org.lcarsng.blindchess.shared.Tone
 
@@ -174,6 +175,10 @@ private fun Themed(palette: String? = null, content: @Composable () -> Unit) {
 /** A screen with made-up content, for screenshots. */
 @Composable
 private fun DemoScreen(demo: String) {
+    if (demo.startsWith("select-")) {
+        SelectDemo(demo.removePrefix("select-"))
+        return
+    }
     val ends = mapOf(
         "end" to EndView(95, 20, 8, 1, 3, newHighscore = false, gameOver = false),
         "best" to EndView(120, 30, 9, 0, 3, newHighscore = true, gameOver = false),

@@ -6,6 +6,9 @@
     <string name="microphone_needed">Das Quiz braucht das Mikrofon, um die Antworten zu hören.</string>
     <string name="voice_error">Sprache ist nicht verfügbar: %1$s</string>
     <string name="quiz_square_colour">Feldfarbe</string>
+    <string name="quiz_knight">Springer</string>
+    <string name="choose_quiz">Quiz</string>
+    <string name="not_played">Noch nicht gespielt</string>
     <string name="round">Runde</string>
     <string name="points">Punkte</string>
     <string name="mistakes">Fehler</string>
