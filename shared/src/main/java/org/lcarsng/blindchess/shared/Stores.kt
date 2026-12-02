@@ -3,18 +3,27 @@ package org.lcarsng.blindchess.shared
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.lcarsng.blindchess.core.HighscoreStore
+import org.lcarsng.blindchess.core.quiz.Highscores
+import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.speech.Language
 import java.util.Locale
 
 private val Context.store by preferencesDataStore("blindchess")
 
-private val HIGHSCORE = intPreferencesKey("position_highscore")
+/**
+ * The highscore of [kind]. The square colour quiz keeps `position_highscore`, the key of the
+ * versions before the knight quiz, so its highscore stays.
+ */
+private fun highscoreKey(kind: QuizKind) = intPreferencesKey("${kind.id}_highscore")
+private val LAST_QUIZ = stringPreferencesKey("last_quiz")
 private val LISTEN = booleanPreferencesKey("listen")
 
 /**
@@ -44,31 +53,52 @@ class SettingsStore(private val context: Context) {
 }
 
 /**
- * The best score of the position quiz, kept on the device and shared with the other device
- * (phone or watch) over [HighscoreLink]: the higher one counts on both.
+ * The best score of each quiz, kept on the device and shared with the other device (phone or
+ * watch) over [HighscoreLink]: the higher one of each quiz counts on both.
  */
-class StoredHighscores(private val context: Context) : HighscoreStore {
-    val best: Flow<Int> = context.store.data.map { it[HIGHSCORE] ?: 0 }
+class StoredHighscores(private val context: Context) {
+    val all: Flow<Highscores> = context.store.data.map(::read)
 
-    override suspend fun best(): Int = best.first()
+    suspend fun all(): Highscores = all.first()
 
-    override suspend fun save(score: Int) {
-        HighscoreLink.publish(context, keep(score))
+    /** The store a session of [kind] compares with and saves to. */
+    fun of(kind: QuizKind): HighscoreStore = object : HighscoreStore {
+        override suspend fun best(): Int = all()[kind]
+
+        override suspend fun save(score: Int) {
+            HighscoreLink.publish(context, keep(Highscores.of(kind to score)))
+        }
     }
 
-    /** Keeps the higher of the stored best and [score]; returns the best after that. */
-    suspend fun keep(score: Int): Int {
-        var kept = 0
-        context.store.edit {
-            kept = maxOf(it[HIGHSCORE] ?: 0, score)
-            it[HIGHSCORE] = kept
+    /** Keeps the higher score of each quiz, stored or in [highscores]; returns all after that. */
+    suspend fun keep(highscores: Highscores): Highscores {
+        var kept = Highscores.NONE
+        context.store.edit { prefs ->
+            kept = read(prefs).max(highscores)
+            for (kind in QuizKind.entries) {
+                if (kept[kind] > 0) prefs[highscoreKey(kind)] = kept[kind]
+            }
         }
         return kept
     }
 
-    /** Takes over a higher score of the other device and offers ours to it (at the start). */
+    /** Takes over higher scores of the other device and offers ours to it (at the start). */
     suspend fun sync() {
-        val kept = keep(HighscoreLink.best(context) ?: 0)
+        val kept = keep(HighscoreLink.best(context) ?: Highscores.NONE)
         HighscoreLink.publish(context, kept)
+    }
+
+    private fun read(prefs: Preferences): Highscores =
+        Highscores.of(*QuizKind.entries.map { it to (prefs[highscoreKey(it)] ?: 0) }.toTypedArray())
+}
+
+/** The quiz played last on this device: the tile starts it. The square colour quiz before any. */
+class LastQuizStore(private val context: Context) {
+    val quiz: Flow<QuizKind> = context.store.data.map { QuizKind.of(it[LAST_QUIZ]) ?: QuizKind.POSITION }
+
+    suspend fun quiz(): QuizKind = quiz.first()
+
+    suspend fun set(kind: QuizKind) {
+        context.store.edit { it[LAST_QUIZ] = kind.id }
     }
 }

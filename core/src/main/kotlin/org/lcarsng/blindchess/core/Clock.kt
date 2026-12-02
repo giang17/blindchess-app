@@ -17,7 +17,7 @@ fun interface Clock {
     }
 }
 
-/** Keeps the best score of the position quiz. Implemented with DataStore in the apps. */
+/** Keeps the best score of one quiz. Implemented with DataStore in the apps. */
 interface HighscoreStore {
     /** The best score so far; 0 if there is none. */
     suspend fun best(): Int

@@ -44,14 +44,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.app.MainActivity
+import org.lcarsng.blindchess.core.quiz.QuizKind
+import org.lcarsng.blindchess.shared.LastQuizStore
 import org.lcarsng.blindchess.shared.QuizColors
 import org.lcarsng.blindchess.shared.StoredHighscores
 
 /**
  * The tile: the highscore small on top and a large start, like the start screen of the app (user
  * 02.12.2026: variant A of the matrix 2026-12-02_uhr-kachel-varianten.png in the documentation
- * repository). A tap anywhere opens the app and starts the game at once (or resumes a paused
- * one), without the start screen.
+ * repository). It shows the quiz played last with its highscore (user 02.12.2026). A tap
+ * anywhere opens the app and starts that quiz at once (or resumes a paused game of it), without
+ * the start screen.
  *
  * Glance Wear with Remote Compose (alpha), as the tile of the Calendar Ring Clock: the app hands
  * over a document, the watch draws it in its own font. Wear OS 7 only (`@bool/quiz_tile_enabled`).
@@ -59,15 +62,20 @@ import org.lcarsng.blindchess.shared.StoredHighscores
 class QuizTile : GlanceWearWidget() {
 
     override suspend fun provideWidgetData(context: Context, params: WearWidgetParams): WearWidgetData {
-        val best = StoredHighscores(context).best()
+        val kind = LastQuizStore(context).quiz()
+        val best = StoredHighscores(context).all()[kind]
         val colors = Colors.of(context)
+        val name = when (kind) {
+            QuizKind.POSITION -> org.lcarsng.blindchess.shared.R.string.quiz_square_colour
+            QuizKind.KNIGHT -> org.lcarsng.blindchess.shared.R.string.quiz_knight
+        }
         val texts = Texts(
             highscore = context.getString(org.lcarsng.blindchess.shared.R.string.highscore).uppercase(),
             start = context.getString(org.lcarsng.blindchess.shared.R.string.start).uppercase(),
-            quiz = context.getString(org.lcarsng.blindchess.shared.R.string.quiz_square_colour).uppercase(),
+            quiz = context.getString(name).uppercase(),
         )
         return WearWidgetDocument(background = WearWidgetBrush.color(colors.ground)) {
-            BigStart(best, colors, texts)
+            BigStart(kind, best, colors, texts)
         }
     }
 
@@ -112,14 +120,14 @@ private class Colors(val ground: RemoteColor, val accent: RemoteColor, val onAcc
 
 private class Texts(val highscore: String, val start: String, val quiz: String)
 
-/** Opens the app and starts the game. */
+/** Opens the app and starts [kind]. */
 @RemoteComposable
 @Composable
-private fun startAction() = rememberPendingIntentAction { ctx ->
+private fun startAction(kind: QuizKind) = rememberPendingIntentAction { ctx ->
     PendingIntent.getActivity(
         ctx, 0,
         Intent(ctx, MainActivity::class.java)
-            .putExtra(MainActivity.EXTRA_PLAY, true)
+            .putExtra(MainActivity.EXTRA_QUIZ, kind.id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
@@ -128,9 +136,9 @@ private fun startAction() = rememberPendingIntentAction { ctx ->
 /** Highscore small on top, a large start. */
 @RemoteComposable
 @Composable
-private fun BigStart(best: Int, colors: Colors, texts: Texts) {
+private fun BigStart(kind: QuizKind, best: Int, colors: Colors, texts: Texts) {
     RemoteColumn(
-        modifier = RemoteModifier.fillMaxSize().clickable(startAction()),
+        modifier = RemoteModifier.fillMaxSize().clickable(startAction(kind)),
         verticalArrangement = RemoteArrangement.Center,
         horizontalAlignment = RemoteAlignment.CenterHorizontally,
     ) {

@@ -10,7 +10,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.lcarsng.blindchess.core.HighscoreStore
+import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.core.quiz.KnightQuiz
+import org.lcarsng.blindchess.core.quiz.KnightResult
+import org.lcarsng.blindchess.core.quiz.KnightSession
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
+import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.quiz.QuizSession
 import org.lcarsng.blindchess.core.quiz.SessionResult
 import org.lcarsng.blindchess.core.speech.Command
@@ -18,6 +24,7 @@ import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.core.speech.Listener
 import org.lcarsng.blindchess.core.speech.ListenerByLanguage
 import org.lcarsng.blindchess.core.speech.NoListener
+import org.lcarsng.blindchess.core.speech.Speaker
 import org.lcarsng.blindchess.voice.AndroidListener
 import org.lcarsng.blindchess.voice.AudioFocus
 import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
@@ -29,14 +36,39 @@ import org.lcarsng.blindchess.voice.traceNetwork
 import java.io.File
 
 /**
- * The game of an app: the session, the engines and the stores. The application object holds it,
- * so it outlives the screen and a new activity does not end a game.
+ * One quiz of the [Game]: its session, in progress, paused or the last one, and the result of
+ * the last finished game. Each quiz keeps its own: a paused game of one quiz stays while the
+ * other is played.
+ */
+class QuizSlot<S : Any, R : Any> internal constructor(
+    val kind: QuizKind,
+    internal val create: (Speaker, Listener, HighscoreStore, Language) -> S,
+    internal val run: suspend (S) -> R,
+    internal val isFinished: (S) -> Boolean,
+) {
+    internal val mutableSession = MutableStateFlow<S?>(null)
+    internal val mutableResult = MutableStateFlow<R?>(null)
+
+    /** The game in progress or the last one; null before the first. */
+    val session: StateFlow<S?> = mutableSession.asStateFlow()
+
+    /** Result of the last finished game; null while a new one runs or is paused. */
+    val result: StateFlow<R?> = mutableResult.asStateFlow()
+
+    /** A game is paused and [Game.play] goes on with it. */
+    val resumable: Boolean get() = session.value?.let { !isFinished(it) } == true
+}
+
+/**
+ * The game of an app: the sessions of the quizzes, the engines and the stores. The application
+ * object holds it, so it outlives the screen and a new activity does not end a game.
  *
- * The quiz runs as one coroutine. [pause] cancels it; the state stays in the session and [play]
- * asks the current square again.
+ * One quiz runs at a time, as one coroutine. [pause] cancels it; the state stays in the session
+ * and [play] asks the current question again.
  *
  * @param recognizers listeners per language that replace the system recognizer (the watch:
- *   Vosk for German); called once with the trace flag of the build
+ *   Vosk for German); called once with the trace flag of the build. They get the vocabulary of
+ *   the quiz with each listening: colours and commands, or the squares of the knight quiz.
  */
 class Game(
     private val context: Context,
@@ -56,25 +88,51 @@ class Game(
     }
 
     val settings = SettingsStore(context)
+
+    /** The best score of each quiz, shared with the other device. */
     val highscores = StoredHighscores(context).also { scope.launch { it.sync() } }
+
+    /** The quiz played last; the tile and the start page offer it first. */
+    val lastQuiz = LastQuizStore(context)
 
     private val speakers = mutableMapOf<Language, TtsSpeaker>()
     private val listener = ListenerByLanguage(AndroidListener(context, ElapsedRealtimeClock, trace = trace), recognizers(trace))
     private val focus = AudioFocus(context, trace = trace)
     private var job: Job? = null
 
-    private val mutableSession = MutableStateFlow<QuizSession?>(null)
+    /** The square colour quiz. */
+    val position = QuizSlot<QuizSession, SessionResult>(
+        QuizKind.POSITION,
+        create = { speaker, listener, highscores, language ->
+            QuizSession(PositionQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language)
+        },
+        run = { it.run() },
+        isFinished = { it.state.value.isFinished },
+    )
+
+    /** The knight quiz. */
+    val knight = QuizSlot<KnightSession, KnightResult>(
+        QuizKind.KNIGHT,
+        create = { speaker, listener, highscores, language ->
+            KnightSession(KnightQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language)
+        },
+        run = { it.run() },
+        isFinished = { it.state.value.isFinished },
+    )
+
+    private fun slot(kind: QuizKind): QuizSlot<*, *> = when (kind) {
+        QuizKind.POSITION -> position
+        QuizKind.KNIGHT -> knight
+    }
+
+    private val mutableActive = MutableStateFlow<QuizKind?>(null)
     private val mutablePlaying = MutableStateFlow(false)
-    private val mutableResult = MutableStateFlow<SessionResult?>(null)
 
-    /** The game in progress or the last one; null before the first. */
-    val session: StateFlow<QuizSession?> = mutableSession.asStateFlow()
+    /** The quiz that is speaking or listening; null while none is. */
+    val active: StateFlow<QuizKind?> = mutableActive.asStateFlow()
 
-    /** True while the quiz is speaking or listening. */
+    /** True while a quiz is speaking or listening. */
     val playing: StateFlow<Boolean> = mutablePlaying.asStateFlow()
-
-    /** Result of the last finished game. */
-    val result: StateFlow<SessionResult?> = mutableResult.asStateFlow()
 
     /** Why speech does not work, to show to the player. */
     val problem = MutableStateFlow<String?>(null)
@@ -105,36 +163,43 @@ class Game(
         }
     }
 
-    /** Starts a new game, or resumes the one that was paused. [listen] false: buttons only. */
-    fun play(language: Language, listen: Boolean) {
+    /**
+     * Starts a new game of [kind], or resumes the one that was paused. [listen] false: buttons
+     * (and taps) only. Nothing happens while a quiz is playing.
+     */
+    fun play(kind: QuizKind, language: Language, listen: Boolean) {
         if (job != null) return
+        start(slot(kind), language, listen)
+    }
+
+    private fun <S : Any, R : Any> start(slot: QuizSlot<S, R>, language: Language, listen: Boolean) {
         problem.value = null
-        val current = session.value?.takeUnless { it.state.value.isFinished }
-            ?: QuizSession(
-                PositionQuiz.start(), speaker(language), if (listen) listener else NoListener,
-                ElapsedRealtimeClock, highscores, language,
-            ).also {
-                mutableSession.value = it
-                mutableResult.value = null
+        val current = slot.session.value?.takeUnless(slot.isFinished)
+            ?: slot.create(speaker(language), if (listen) listener else NoListener, highscores.of(slot.kind), language).also {
+                slot.mutableSession.value = it
+                slot.mutableResult.value = null
             }
+        scope.launch { lastQuiz.set(slot.kind) }
         // Lazy, so `job` is set before the coroutine can end.
         val started = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 // Music pauses for the game and comes back when it ends or is paused.
-                mutableResult.value = focus.hold {
+                slot.mutableResult.value = focus.hold {
                     // No question before the recognizer is ready: on the watch an answer given
                     // while the Vosk model was still loading (7 s) was lost (02.12.2026).
                     if (listen) listener.prepare(language)
-                    current.run()
+                    slot.run(current)
                 }
             } catch (e: VoiceException) {
                 problem.value = e.message
             } finally {
                 job = null
+                mutableActive.value = null
                 mutablePlaying.value = false
             }
         }
         job = started
+        mutableActive.value = slot.kind
         mutablePlaying.value = true
         started.start()
     }
@@ -143,14 +208,25 @@ class Game(
         job?.cancel()
     }
 
-    /** Drops a paused game. */
-    fun newGame() {
+    /** Drops a paused game of [kind]. Not while a quiz is playing. */
+    fun newGame(kind: QuizKind) {
         if (job != null) return
-        mutableSession.value = null
-        mutableResult.value = null
+        val slot = slot(kind)
+        slot.mutableSession.value = null
+        slot.mutableResult.value = null
     }
 
+    /** A button of the quiz that is playing: a colour, repeat or skip. */
     fun press(command: Command) {
-        session.value?.press(command)
+        when (active.value) {
+            QuizKind.POSITION -> position.session.value?.press(command)
+            QuizKind.KNIGHT -> knight.session.value?.press(command)
+            null -> Unit
+        }
+    }
+
+    /** A square tapped on the board of the knight quiz: an answer like a spoken square. */
+    fun tap(square: Square) {
+        if (active.value == QuizKind.KNIGHT) knight.session.value?.tap(square)
     }
 }

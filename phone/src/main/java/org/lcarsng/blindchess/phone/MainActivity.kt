@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.lcarsng.blindchess.core.quiz.Highscores
+import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.shared.Game
 import org.lcarsng.blindchess.shared.R
@@ -60,7 +62,7 @@ class MainActivity : ComponentActivity() {
     private val askForMicrophone =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) game.problem.value = getString(R.string.microphone_needed)
-            game.play(settings.languageFor(), listen = granted)
+            game.play(QuizKind.POSITION, settings.languageFor(), listen = granted)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,7 +97,7 @@ class MainActivity : ComponentActivity() {
     private fun play() {
         val listen = settings.listen
         if (!listen || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            game.play(settings.languageFor(), listen)
+            game.play(QuizKind.POSITION, settings.languageFor(), listen)
         } else {
             askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -103,11 +105,14 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun App() {
-        val session by game.session.collectAsState()
+        // Only the square colour quiz has screens so far; the knight quiz follows.
+        val session by game.position.session.collectAsState()
+        val active by game.active.collectAsState()
         val playing by game.playing.collectAsState()
-        val result by game.result.collectAsState()
+        val result by game.position.result.collectAsState()
         val problem by game.problem.collectAsState()
-        val highscore by game.highscores.best.collectAsState(0)
+        val highscores by game.highscores.all.collectAsState(Highscores.NONE)
+        val highscore = highscores[QuizKind.POSITION]
         val chosen by game.settings.settings.collectAsState(Settings())
 
         // The screen stays on during a game: a sleeping phone would stop it.
@@ -117,7 +122,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val current = session
-        if (current != null && playing) {
+        if (current != null && active == QuizKind.POSITION) {
             val quiz by current.state.collectAsState()
             val stage by current.stage.collectAsState()
             QuizScreen(
@@ -143,7 +148,7 @@ class MainActivity : ComponentActivity() {
                 ),
                 StartActions(
                     play = ::play,
-                    newGame = game::newGame,
+                    newGame = { game.newGame(QuizKind.POSITION) },
                     listen = { lifecycleScope.launch { game.settings.setListen(it) } },
                 ),
                 // After a game: its result on top, the large button starts the next one.
