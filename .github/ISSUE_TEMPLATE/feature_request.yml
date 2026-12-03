@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for a quiz, the voice, the watch or the phone app
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: What would you like to see, and how would it help your blindfold training?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: How do you train this today?

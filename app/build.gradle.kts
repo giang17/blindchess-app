@@ -26,8 +26,9 @@ android {
         applicationId = "org.lcarsng.blindchess"
         minSdk = 36
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        // The release workflow sets both (-PversionCode, -PversionName) for both apps.
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("versionName") as String?) ?: "0.1"
         // Vosk brings its native library for four ABIs (about 10 MB each). The watch runs 32-bit
         // apps only (Pixel Watch 5: ro.product.cpu.abilist armeabi-v7a,armeabi; an arm64-only
         // APK fails with INSTALL_FAILED_NO_MATCHING_ABIS, measured 02.12.2026).

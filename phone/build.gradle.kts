@@ -19,8 +19,9 @@ android {
         applicationId = "org.lcarsng.blindchess"
         minSdk = 36
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        // The release workflow sets both (-PversionCode, -PversionName) for both apps.
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("versionName") as String?) ?: "0.1"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

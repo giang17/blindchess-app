@@ -1,0 +1,57 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach voice recordings. If speech was misheard, write down what you said and what the app understood.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      multiple: true
+      options:
+        - Quiz "Square colour"
+        - Quiz "Knight"
+        - Quiz "Pieces"
+        - Quiz "Moves"
+        - Speech output (text-to-speech)
+        - Speech recognition
+        - Buttons / taps
+        - Highscore
+        - Watch tile
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      multiple: true
+      options:
+        - Phone
+        - Watch
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Devices, versions and language
+      placeholder: "e.g. Pixel Watch 3, Wear OS 6; Pixel 8, Android 16; German; app built from commit abc1234"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or logs
