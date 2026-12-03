@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import org.lcarsng.blindchess.core.PieceKind
 import org.lcarsng.blindchess.core.quiz.QuizKind
+import org.lcarsng.blindchess.shared.QuizSymbol
 import org.lcarsng.blindchess.shared.solid
 import org.lcarsng.blindchess.shared.ChessPieces
 import org.lcarsng.blindchess.shared.QuizEntry
@@ -307,21 +308,6 @@ private fun QuizBar(entry: QuizEntry, onClick: () -> Unit) {
             Label(stringResource(R.string.highscore).uppercase(), 14.sp, colors.dim)
             Label("${entry.highscore}", 40.sp, weight = FontWeight.SemiBold)
         }
-    }
-}
-
-/** The symbol of a quiz: a white and a black square, a knight, or a queen for the memory quiz. */
-@Composable
-private fun QuizSymbol(kind: QuizKind, size: Dp, color: Color) {
-    when (kind) {
-        QuizKind.POSITION -> Canvas(Modifier.size(size)) {
-            val half = this.size.width / 2
-            drawRect(color, Offset(0f, 0f), Size(half, half))
-            drawRect(color, Offset(half, half), Size(half, half))
-            drawRect(color, Offset(0f, 0f), this.size, style = Stroke(3.dp.toPx()))
-        }
-        QuizKind.KNIGHT -> KnightGlyph((size.value * 0.95f).sp, color)
-        QuizKind.MEMORY -> BasicText(PieceKind.QUEEN.solid(), style = TextStyle(fontFamily = ChessPieces, fontSize = (size.value * 0.95f).sp, color = color, lineHeight = (size.value * 0.95f).sp))
     }
 }
 
