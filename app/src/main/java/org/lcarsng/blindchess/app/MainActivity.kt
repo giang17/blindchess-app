@@ -33,6 +33,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.app.tile.QuizTile
+import org.lcarsng.blindchess.core.Piece
+import org.lcarsng.blindchess.core.PieceColor
+import org.lcarsng.blindchess.core.PieceKind
 import org.lcarsng.blindchess.core.quiz.Highscores
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.speech.Command
@@ -110,7 +113,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings|knight|knight-wrong|memory-ask|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|
+        // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings|knight|knight-wrong|memory-ask|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
         // paused-quiz|paused-knight shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
@@ -278,6 +281,13 @@ private fun DemoScreen(demo: String) {
         "ready" -> WatchStart(StartPage(listOf(colour, knight, memoryEntry)))
         "memory-ready" -> WatchStart(StartPage(listOf(memoryEntry, colour, knight)))
         "memory-ask" -> WatchMemory(MemoryDemo.asking(stringResource(R.string.listening)))
+        "memory-black" -> WatchMemory(MemoryDemo.blackPieces(""))
+        "memory-ask-king", "memory-ask-rook" -> WatchMemory(
+            MemoryDemo.asking(
+                stringResource(R.string.listening),
+                Piece(PieceColor.BLACK, if (demo.endsWith("king")) PieceKind.KING else PieceKind.ROOK),
+            ),
+        )
         "memory-wrong" -> WatchMemory(
             MemoryDemo.asking(stringResource(R.string.memory_wrong, "d8")).copy(
                 answer = MemoryDemo.pieces[1].square, tone = org.lcarsng.blindchess.shared.Tone.BAD, timeLeft = 1f,

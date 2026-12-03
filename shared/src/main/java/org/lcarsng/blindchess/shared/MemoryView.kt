@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,8 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -32,9 +29,6 @@ import org.lcarsng.blindchess.core.quiz.MemoryResult
 import org.lcarsng.blindchess.core.quiz.Outcome
 import org.lcarsng.blindchess.core.quiz.SkipReason
 import org.lcarsng.blindchess.core.quiz.Stage
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * What the screen of the memory quiz shows (phase 6): while a round is shown the pieces so far
@@ -84,9 +78,17 @@ object MemoryDemo {
         phase = Phase.SPEAKING, message = message, timeLeft = 0.5f,
     )
 
-    /** The pieces gone, the black queen asked, listening. */
-    fun asking(message: String) = showing(3, message).copy(
-        pieces = emptyList(), latest = null, asked = pieces[1].piece, phase = Phase.LISTENING, timeLeft = 0.62f,
+    /** The pieces gone, [asked] (the black queen) asked, listening. */
+    fun asking(message: String, asked: Piece = pieces[1].piece) = showing(3, message).copy(
+        pieces = emptyList(), latest = null, asked = asked, phase = Phase.LISTENING, timeLeft = 0.62f,
+    )
+
+    /** All six black pieces on the board, to compare their halo. */
+    fun blackPieces(message: String) = showing(1, message).copy(
+        pieces = PieceKind.entries.mapIndexed { i, kind ->
+            PlacedPiece(Piece(PieceColor.BLACK, kind), Square(1 + i, if (i % 2 == 0) 2 else 5))
+        },
+        latest = null,
     )
 }
 
@@ -216,29 +218,27 @@ fun lastGame(quiz: MemoryQuiz?, result: MemoryResult?): String? = when {
  * LICENSE-chess-pieces.txt in this module). Black pieces get a light halo, else they vanish on the
  * black of the watch (user 03.12.2026: variant C of the matrices 2026-12-03_*-figurensatz-varianten.png
  * in the documentation repository; rejected: A, the chess symbols of a font, black ones grey;
- * B, the drawings without halo).
+ * B, the drawings without halo). The halo is a drawing of its own, the outline traced with a wider
+ * stroke (tools/piece_halos.py, 1.75 of 45 wide; user 03.12.2026, variant B of
+ * 2026-12-03_figuren-rand-varianten-*.png).
  */
 @Composable
 fun PieceGlyph(piece: Piece, size: TextUnit, modifier: Modifier = Modifier) {
-    val painter = painterResource(piece.drawable())
     // The drawings leave a margin in their 45 × 45 box: a quarter larger, as tall as a symbol of the font.
     val side = with(LocalDensity.current) { size.toDp() } * 1.25f
     Box(modifier.size(side), contentAlignment = Alignment.Center) {
-        if (piece.color == PieceColor.BLACK) {
-            // The shape eight times, light and a little shifted, behind the piece.
-            val halo = side / 18
-            val tint = ColorFilter.tint(Color(0xFFE6E6E6))
-            for (i in 0 until 8) {
-                val angle = i * PI / 4
-                Image(
-                    painter, null,
-                    Modifier.fillMaxSize().offset(halo * cos(angle).toFloat(), halo * sin(angle).toFloat()),
-                    colorFilter = tint,
-                )
-            }
-        }
-        Image(painter, null, Modifier.fillMaxSize())
+        piece.halo()?.let { Image(painterResource(it), null, Modifier.fillMaxSize()) }
+        Image(painterResource(piece.drawable()), null, Modifier.fillMaxSize())
     }
+}
+
+private fun Piece.halo(): Int? = if (color == PieceColor.WHITE) null else when (kind) {
+    PieceKind.KING -> R.drawable.piece_black_king_halo
+    PieceKind.QUEEN -> R.drawable.piece_black_queen_halo
+    PieceKind.ROOK -> R.drawable.piece_black_rook_halo
+    PieceKind.BISHOP -> R.drawable.piece_black_bishop_halo
+    PieceKind.KNIGHT -> R.drawable.piece_black_knight_halo
+    PieceKind.PAWN -> R.drawable.piece_black_pawn_halo
 }
 
 internal fun Piece.drawable(): Int = if (color == PieceColor.WHITE) when (kind) {
