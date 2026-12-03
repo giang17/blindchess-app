@@ -41,10 +41,17 @@ import org.lcarsng.blindchess.shared.Tone
 // The memory quiz on the watch (phase 6). While a round is shown a small board with the pieces,
 // the newest one framed (user 03.12.2026: variant A of the matrix 2026-12-03_uhr-figuren-varianten.png
 // in the documentation repository; dropped: B the pieces as "♞ e4" along the ring, C a list in
-// the middle). While asking like the knight quiz: ring, the piece asked "♛ ?", two buttons.
+// the middle). While asking like the knight quiz: ring, the piece asked "♛ ?", two buttons;
+// in a game by buttons only the square by taps ([MemoryTapInput]).
 
 @Composable
-fun WatchMemory(view: MemoryView, actions: MemoryActions = MemoryActions(), paused: WatchPaused? = null) =
+fun WatchMemory(
+    view: MemoryView,
+    actions: MemoryActions = MemoryActions(),
+    paused: WatchPaused? = null,
+    byTaps: Boolean = false,
+    firstStep: Int? = null,
+) =
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         val d = maxWidth
         val colors = LocalQuizColors.current
@@ -73,6 +80,9 @@ fun WatchMemory(view: MemoryView, actions: MemoryActions = MemoryActions(), paus
         val pause = Modifier.clickable(interactionSource = null, indication = null, onClick = actions.pause)
         if (showing) {
             SmallBoard(view, d, status, pause)
+        } else if (byTaps) {
+            // A game by buttons only: the square is tapped, there is no voice to name it.
+            MemoryTapInput(view, actions, d, firstStep)
         } else {
             Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
             Column(Modifier.align(BiasAlignment(0f, -0.1f)).then(pause), horizontalAlignment = Alignment.CenterHorizontally) {

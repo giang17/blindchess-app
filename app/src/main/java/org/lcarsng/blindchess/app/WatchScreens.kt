@@ -125,7 +125,13 @@ fun WatchSettings(listen: Boolean, setListen: (Boolean) -> Unit = {}) = Watch {
 // 2026-12-02_uhr-springer-varianten.png in the documentation repository) ----------------------
 
 @Composable
-fun WatchKnight(view: KnightView, actions: KnightActions = KnightActions(), paused: WatchPaused? = null) = Watch {
+fun WatchKnight(
+    view: KnightView,
+    actions: KnightActions = KnightActions(),
+    paused: WatchPaused? = null,
+    byTaps: Boolean = false,
+    firstStep: Int? = null,
+) = Watch {
     val d = maxWidth
     val colors = LocalQuizColors.current
     val status = "${stringResource(R.string.round_short)} ${view.round}/${view.rounds}  ·  ${view.points} ${stringResource(R.string.points_short)}  ·  ${stringResource(R.string.mistakes_short)} ${view.mistakes}/${view.maxMistakes}"
@@ -141,6 +147,11 @@ fun WatchKnight(view: KnightView, actions: KnightActions = KnightActions(), paus
         if (paused == null) {
             drawArc(ring, -90f, 360f * view.listenLeft, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
         }
+    }
+    if (byTaps && paused == null) {
+        // A game by buttons only: the squares by taps, there is no voice to name them.
+        KnightTapInput(view, actions, d, firstStep)
+        return@Watch
     }
     Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
     if (paused != null) {

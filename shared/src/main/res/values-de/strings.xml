@@ -13,6 +13,7 @@
     <string name="choose_quiz">Quiz</string>
     <string name="not_played">Noch nicht gespielt</string>
     <string name="skip_short">Weiter</string>
+    <string name="back_short">Zurück</string>
     <string name="round">Runde</string>
     <string name="points">Punkte</string>
     <string name="mistakes">Fehler</string>

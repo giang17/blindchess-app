@@ -37,6 +37,7 @@ import org.lcarsng.blindchess.core.Piece
 import org.lcarsng.blindchess.core.PieceColor
 import org.lcarsng.blindchess.core.PieceKind
 import org.lcarsng.blindchess.core.quiz.Highscores
+import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
@@ -123,7 +124,11 @@ class MainActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             setTurnScreenOn(true)
             holdWifi()
-            setContent { Themed { DemoScreen(demo) } }
+            // --es taps 1: the knight and memory quizzes answered by taps (a game by buttons only);
+            // --es step N: file N already picked.
+            val byTaps = intent.getStringExtra("taps") != null
+            val step = intent.getStringExtra("step")?.toIntOrNull()
+            setContent { Themed { DemoScreen(demo, byTaps, step) } }
             return
         }
         lifecycleScope.launch {
@@ -219,8 +224,9 @@ class MainActivity : ComponentActivity() {
                 val caption by knight.caption.collectAsState()
                 WatchKnight(
                     knightView(quiz, stage, chosen.listen, caption),
-                    KnightActions(repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
+                    KnightActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
                     paused(quiz.points),
+                    byTaps = !chosen.listen,
                 )
             }
             (active ?: pausedKind) == QuizKind.MEMORY && memory != null -> {
@@ -229,8 +235,9 @@ class MainActivity : ComponentActivity() {
                 val caption by memory.caption.collectAsState()
                 WatchMemory(
                     memoryView(quiz, stage, chosen.listen, caption),
-                    MemoryActions(repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
+                    MemoryActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
                     paused(quiz.points),
+                    byTaps = !chosen.listen,
                 )
             }
             settingsOpen -> WatchSettings(chosen.listen) { lifecycleScope.launch { game.settings.setListen(it) } }
@@ -262,7 +269,7 @@ private fun Themed(content: @Composable () -> Unit) {
 
 /** A screen with made-up content, for screenshots. */
 @Composable
-private fun DemoScreen(demo: String) {
+private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null) {
     val colour = QuizEntry(QuizKind.POSITION, stringResource(R.string.quiz_square_colour), 105)
     val knight = QuizEntry(QuizKind.KNIGHT, stringResource(R.string.quiz_knight), 0)
     val memoryEntry = QuizEntry(QuizKind.MEMORY, stringResource(R.string.quiz_memory), 0)
@@ -287,7 +294,7 @@ private fun DemoScreen(demo: String) {
         )
         "ready" -> WatchStart(StartPage(listOf(colour, knight, memoryEntry)))
         "memory-ready" -> WatchStart(StartPage(listOf(memoryEntry, colour, knight)))
-        "memory-ask" -> WatchMemory(MemoryDemo.asking().copy(caption = said.memoryAsk))
+        "memory-ask" -> WatchMemory(MemoryDemo.asking().copy(caption = said.memoryAsk), byTaps = byTaps, firstStep = step)
         "memory-black" -> WatchMemory(MemoryDemo.blackPieces())
         "memory-ask-king", "memory-ask-rook" -> WatchMemory(
             MemoryDemo.asking(
@@ -298,13 +305,15 @@ private fun DemoScreen(demo: String) {
             MemoryDemo.asking().copy(
                 answer = MemoryDemo.pieces[1].square, tone = org.lcarsng.blindchess.shared.Tone.BAD, timeLeft = 1f,
                 phase = Phase.FEEDBACK, mistakes = 2, points = 20, caption = said.memoryWrong,
+                wrong = Square.parse("d7"),
             ),
+            byTaps = byTaps,
         )
         "paused-memory" -> WatchMemory(MemoryDemo.asking(), paused = WatchPaused(25))
         "settings" -> WatchSettings(true)
         "start" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.finished_bonus, 95, 20)), knight, memoryEntry)))
         "paused" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight, memoryEntry)))
-        "knight" -> WatchKnight(knightView)
+        "knight" -> WatchKnight(knightView, byTaps = byTaps, firstStep = step)
         "paused-quiz" -> WatchQuiz(quiz.copy(phase = Phase.SPEAKING), paused = WatchPaused(25))
         "paused-knight" -> WatchKnight(
             knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL),
@@ -313,6 +322,7 @@ private fun DemoScreen(demo: String) {
         "knight-wrong" -> WatchKnight(
             knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
                 listenLeft = 1f, caption = said.knightWrong),
+            byTaps = byTaps,
         )
         else -> {
             // The memory quiz while a round is shown, with 1..5 pieces: memory-3, memory-5.
