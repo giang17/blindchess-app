@@ -52,7 +52,7 @@ import org.lcarsng.blindchess.shared.toneColor
 // towards the edge the buttons narrow and fade (Material 3 transformation; variant B of
 // 2026-12-03_uhr-start-liste-varianten.png). The buttons look like the app list of the watch:
 // a round symbol on the left, the name beside it, a dark tone of the accent; the name as small
-// and in the colour of "new" and "settings", so the buttons are flat (user 03.12.2026: variant A
+// and in the colour of "new" and "settings", height and symbol as in the matrix (user 03.12.2026: variant A
 // of 2026-12-03_uhr-start-knoepfe-varianten.png, then smaller text; rejected: B, filled). -----
 
 /** One line of the start list. */
@@ -137,7 +137,7 @@ private fun StartLine(
 private fun QuizButton(line: StartItem.Quiz, d: Dp, morph: SurfaceTransformation, modifier: Modifier, onClick: () -> Unit) {
     val colors = LocalQuizColors.current
     val shape = RoundedCornerShape(50)
-    val high = d * 0.17f
+    val high = d * 0.22f
     val ground = colors.accent.copy(alpha = 0.24f).compositeOver(Color.Black)
     Box(
         modifier.width(d * 0.88f).height(high)
@@ -153,7 +153,7 @@ private fun QuizButton(line: StartItem.Quiz, d: Dp, morph: SurfaceTransformation
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(high * 0.72f).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) {
-                QuizSymbol(line.kind, high * 0.38f, colors.accent)
+                QuizSymbol(line.kind, high * 0.36f, colors.accent)
             }
             Spacer(Modifier.width(10.dp))
             Label(line.name, 16.sp, colors.accent)
