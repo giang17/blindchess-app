@@ -50,8 +50,11 @@ data class MovesView(
     val tone: Tone = Tone.NEUTRAL,
     val timeLeft: Float = 1f,
     val caption: String? = null,
-    /** The piece shown has been announced and the time to memorize it runs: the board is to be seen. */
-    val memorizing: Boolean = false,
+    /**
+     * Nothing is spoken and the board is there to be seen: the time to memorize a piece, or the
+     * board of a finished question after its feedback ([Stage.Review]).
+     */
+    val looking: Boolean = false,
 )
 
 /** What the board and buttons of the moves quiz do. */
@@ -67,7 +70,7 @@ class MovesActions(
 fun movesView(quiz: MovesQuiz, stage: Stage, caption: String? = null): MovesView {
     val verdict = quiz.lastVerdict
     // During the feedback that ends a question (or the game), that question stays on screen.
-    val showVerdict = verdict != null && (stage == Stage.Feedback || stage == Stage.Closing) &&
+    val showVerdict = verdict != null && (stage == Stage.Feedback || stage == Stage.Closing || stage is Stage.Review) &&
         (verdict.positionDone || quiz.isFinished)
     var pieces = emptyList<PlacedPiece>()
     var latest: PlacedPiece? = null
@@ -79,21 +82,25 @@ fun movesView(quiz: MovesQuiz, stage: Stage, caption: String? = null): MovesView
     var tone = Tone.NEUTRAL
     var phase = Phase.SPEAKING
     var timeLeft = 1f
-    var memorizing = false
+    var looking = false
     when (stage) {
         is Stage.Showing -> {
             pieces = quiz.placed.take(stage.visible)
             latest = pieces.lastOrNull()
             asked = null
             stage.pauseSinceMillis?.let { timeLeft = timeLeft(it, stage.pause.inWholeMilliseconds) }
-            memorizing = stage.pauseSinceMillis != null
+            looking = stage.pauseSinceMillis != null
         }
         is Stage.Listening -> {
             phase = Phase.LISTENING
             timeLeft = listenLeft(stage)
         }
-        Stage.Feedback, Stage.Closing -> if (verdict != null) {
-            phase = if (stage == Stage.Closing) Phase.FINISHED else Phase.FEEDBACK
+        Stage.Feedback, Stage.Closing, is Stage.Review -> if (verdict != null) {
+            phase = if (stage == Stage.Closing || quiz.isFinished && stage is Stage.Review) Phase.FINISHED else Phase.FEEDBACK
+            if (stage is Stage.Review) {
+                looking = true
+                timeLeft = timeLeft(stage.sinceMillis, stage.pause.inWholeMilliseconds)
+            }
             if (verdict.outcome == SquaresOutcome.ANSWERED) {
                 tone = when {
                     verdict.named(SquareOutcome.WRONG).isNotEmpty() -> Tone.BAD
@@ -130,7 +137,7 @@ fun movesView(quiz: MovesQuiz, stage: Stage, caption: String? = null): MovesView
         tone = tone,
         timeLeft = timeLeft,
         caption = caption,
-        memorizing = memorizing,
+        looking = looking,
     )
 }
 

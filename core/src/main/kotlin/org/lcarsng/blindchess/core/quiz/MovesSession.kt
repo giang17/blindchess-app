@@ -25,7 +25,8 @@ data class MovesResult(val quiz: MovesQuiz, val previousBest: Int, val newHighsc
  * ([Stage.Showing] with one more piece visible, then a pause on the [Clock]), then asks one of
  * them as [KnightSession] asks a knight: the feedback to an answer within a question is spoken
  * as [Stage.Feedback] and listening follows at once; "repeat" asks again with the squares found
- * so far; once the question is done, its feedback is spoken on its own and the next round
+ * so far; once the question is done, its feedback is spoken on its own, its board stays for
+ * [MovesRules.review] ([Stage.Review], also after the result of the game) and the next round
  * follows.
  *
  * Cancelling [run] while the pieces are shown shows them again on the next [run]; cancelling it
@@ -97,6 +98,7 @@ class MovesSession(
                     followUp = null
                     mutableStage.value = Stage.Feedback
                     captioned.speak(feedback)
+                    review(next.rules.review)
                 }
             }
             val quiz = mutableState.value
@@ -105,11 +107,19 @@ class MovesSession(
             if (newHighscore) highscores.save(quiz.score)
             mutableStage.value = Stage.Closing
             captioned.speak(phrases.finished(quiz, newHighscore))
+            review(quiz.rules.review)
             return MovesResult(quiz, previousBest, newHighscore)
         } finally {
             mutableStage.value = Stage.Idle
             captioned.clear()
         }
+    }
+
+    /** The board of the question just finished stays on screen for [pause], without speech. */
+    private suspend fun review(pause: Duration) {
+        if (pause <= Duration.ZERO) return
+        mutableStage.value = Stage.Review(clock.nowMillis(), pause)
+        clock.sleep(pause)
     }
 
     /** Introduces the round, then announces each piece and lets the player memorize it. */

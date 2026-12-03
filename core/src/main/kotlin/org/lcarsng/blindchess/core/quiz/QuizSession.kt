@@ -54,6 +54,12 @@ sealed interface Stage {
         val pauseSinceMillis: Long? = null,
         val pause: Duration = Duration.ZERO,
     ) : Stage
+
+    /**
+     * Moves quiz: the feedback that ended a question, or the result of the game, has been said;
+     * the board with the verdict stays on screen from [sinceMillis] ([Clock] time) for [pause].
+     */
+    data class Review(val sinceMillis: Long, val pause: Duration) : Stage
 }
 
 /** Outcome of a finished [QuizSession.run]. */

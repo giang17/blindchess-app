@@ -127,7 +127,7 @@ fun quizView(quiz: PositionQuiz, stage: Stage, caption: String? = null): QuizVie
     val square = when (stage) {
         is Stage.Asking -> stage.square
         is Stage.Listening -> stage.square
-        Stage.Feedback, Stage.Closing -> verdict?.square
+        Stage.Feedback, Stage.Closing, is Stage.Review -> verdict?.square
         Stage.Idle, is Stage.Showing -> quiz.currentSquare
     } ?: quiz.currentSquare ?: verdict?.square
     val index = quiz.squares.indexOf(square).coerceAtLeast(0)

@@ -125,5 +125,5 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.SmallBoar
             ) { PieceGlyph(placed.piece, 15.sp) }
         }
     }
-    BoardCaption(view.caption, d, shown = !view.memorizing)
+    BoardCaption(view.caption, d, shown = !view.looking)
 }

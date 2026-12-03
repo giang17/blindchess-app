@@ -23,6 +23,9 @@ import kotlin.time.Duration.Companion.seconds
  *
  * @property attemptsPerQuestion unusable answers in a row (not understood, no answer, listening
  *   failed) before the question counts as skipped
+ * @property review how long the board of a finished question, and of the end of the game, stays
+ *   on screen after its feedback is said (user 03.12.2026: on the watch the text covers the board
+ *   while it is spoken)
  */
 data class MovesRules(
     val rounds: Int = 6,
@@ -36,6 +39,7 @@ data class MovesRules(
     val timeBonus: List<TimeBonus> = QuizRules.KNIGHT.timeBonus,
     val memorize: Duration = 2.seconds,
     val memorizeLast: Duration = 3.seconds,
+    val review: Duration = 3.seconds,
     val minTargets: Int = 2,
     val maxTargets: Int = 8,
 ) {
@@ -45,6 +49,7 @@ data class MovesRules(
         require(maxPieces <= 12) { "a layout has each piece at most once" }
         require(maxMistakes > 0) { "maxMistakes must be positive" }
         require(attemptsPerQuestion > 0) { "attemptsPerQuestion must be positive" }
+        require(!review.isNegative()) { "review must not be negative" }
         require(minTargets in 1..maxTargets) { "minTargets must be 1..maxTargets" }
         require(timeBonus.zipWithNext().all { (a, b) -> a.below < b.below }) {
             "timeBonus tiers must be sorted by ascending limit"

@@ -22,13 +22,15 @@ import org.lcarsng.blindchess.shared.LocalQuizColors
 
 /**
  * The spoken text over a board on a screen [d] wide: white in the middle of the round screen, where
- * its lines are longest, on a dark veil as large as the circle inside the ring (black, 60 %
+ * its lines are longest, on a dark veil as large as the circle inside the ring (black, 30 %
  * transparent), so that the board still shows through. [shown] false fades it out, so that the
- * board can be seen once the text is said (the time to memorize a piece).
+ * board can be seen once the text is said (the time to memorize a piece, the board of a finished
+ * question).
  *
  * User 03.12.2026: before, a long text ran from a narrow line below the board into it and was lost
  * on a red square; a framed box in the middle (variant C of 2026-12-03_uhr-text-ueber-brett-varianten.png
- * in the documentation repository) was replaced the same evening by this simpler veil.
+ * in the documentation repository) was replaced the same evening by this simpler veil, first 60 %,
+ * then 30 % transparent.
  */
 @Composable
 fun BoxScope.BoardCaption(caption: String?, d: Dp, shown: Boolean = true) {
@@ -40,7 +42,7 @@ fun BoxScope.BoardCaption(caption: String?, d: Dp, shown: Boolean = true) {
     ) {
         // Inside the ring (2 dp padding + 7 dp stroke), so the ring keeps its colour.
         Box(
-            Modifier.fillMaxSize().padding(9.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape),
+            Modifier.fillMaxSize().padding(9.dp).background(Color.Black.copy(alpha = 0.7f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Label(caption ?: "", 15.sp, LocalQuizColors.current.text, modifier = Modifier.width(d * 0.8f))

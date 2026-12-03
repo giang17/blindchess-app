@@ -59,7 +59,7 @@ data class MemoryView(
     val timeLeft: Float = 1f,
     val caption: String? = null,
     /** The piece shown has been announced and the time to memorize it runs: the board is to be seen. */
-    val memorizing: Boolean = false,
+    val looking: Boolean = false,
 )
 
 /** Made-up memory screens for design comparisons and screenshots (`--es demo`). */
@@ -114,14 +114,14 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, caption: String? = null): MemoryV
     var tone = Tone.NEUTRAL
     var phase = Phase.SPEAKING
     var timeLeft = 1f
-    var memorizing = false
+    var looking = false
     when (stage) {
         is Stage.Showing -> {
             pieces = quiz.placed.take(stage.visible)
             latest = pieces.lastOrNull()
             asked = null
             stage.pauseSinceMillis?.let { timeLeft = timeLeft(it, stage.pause.inWholeMilliseconds) }
-            memorizing = stage.pauseSinceMillis != null
+            looking = stage.pauseSinceMillis != null
         }
         is Stage.Listening -> {
             phase = Phase.LISTENING
@@ -160,7 +160,7 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, caption: String? = null): MemoryV
         tone = tone,
         timeLeft = timeLeft,
         caption = caption,
-        memorizing = memorizing,
+        looking = looking,
     )
 }
 

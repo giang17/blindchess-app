@@ -83,6 +83,45 @@ class MovesSessionTest {
     }
 
     @Test
+    fun theBoardOfAFinishedQuestionStaysAfterItsFeedbackAndAfterTheResult() = runTest {
+        val s = Setup(this, rounds(1))
+        s.listener.says("a3 b2 d2 e3")
+
+        // listening from 13, result 16.5; feedback 16.5-18.5, review 3 s, result 21.5-23.5, review 3 s
+        val job = launch { s.session.run() }
+        val expected = listOf(
+            17_000L to Stage.Feedback,
+            19_000L to Stage.Review(18_500, 3.seconds),
+            22_000L to Stage.Closing,
+            24_000L to Stage.Review(23_500, 3.seconds),
+            27_000L to Stage.Idle,
+        )
+        var now = 0L
+        for ((at, stage) in expected) {
+            advanceTimeBy(at - now)
+            runCurrent()
+            now = at
+            assertEquals("at $at ms", stage, s.session.stage.value)
+        }
+        job.join()
+    }
+
+    @Test
+    fun noReviewWithoutAPause() = runTest {
+        val quiz = MovesQuiz.withLayouts(listOf(movesRound), MovesRules(rounds = 1, review = 0.seconds))
+        val s = Setup(this, quiz)
+        s.listener.says("a3 b2 d2 e3")
+        val stages = mutableListOf<Stage>()
+        val watch = launch { s.session.stage.collect { stages += it } }
+
+        s.session.run()
+        runCurrent()
+        watch.cancel()
+
+        assertTrue(stages.none { it is Stage.Review })
+    }
+
+    @Test
     fun repeatNamesTheSquaresFoundSoFar() = runTest {
         val s = Setup(this, rounds(1))
         s.listener.says("d2").says("noch mal").says("a3 b2 e3")
