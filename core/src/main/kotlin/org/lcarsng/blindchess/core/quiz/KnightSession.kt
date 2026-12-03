@@ -114,7 +114,7 @@ class KnightSession(
      * Speaks [followUp] (or the question) and listens until there is a reply; "repeat" asks the
      * question again without counting as an attempt.
      */
-    private suspend fun ask(knight: Square, followUp: String?): KnightReply {
+    private suspend fun ask(knight: Square, followUp: String?): SquaresReply {
         var feedback = followUp
         while (true) {
             val answer = if (feedback != null) {
@@ -126,10 +126,10 @@ class KnightSession(
             val responseTime: Duration
             val said: SquareAnswer
             when (answer) {
-                Answer.Silence -> return KnightReply.Silence
-                Answer.Failed -> return KnightReply.Failed
+                Answer.Silence -> return SquaresReply.Silence
+                Answer.Failed -> return SquaresReply.Failed
                 is Answer.Spoken -> {
-                    said = parser.parse(answer.candidates) ?: return KnightReply.Unrecognized
+                    said = parser.parse(answer.candidates) ?: return SquaresReply.Unrecognized
                     responseTime = answer.responseTime
                 }
                 is Answer.Pressed -> {
@@ -141,10 +141,10 @@ class KnightSession(
                 }
             }
             when (said) {
-                is SquareAnswer.Squares -> return KnightReply.Squares(said.squares, responseTime)
+                is SquareAnswer.Squares -> return SquaresReply.Squares(said.squares, responseTime)
                 is SquareAnswer.Said -> when (said.command) {
                     Command.REPEAT -> continue
-                    Command.SKIP -> return KnightReply.Skip
+                    Command.SKIP -> return SquaresReply.Skip
                     // No colours in this quiz; a stray colour button is no answer.
                     Command.WHITE, Command.BLACK -> continue
                 }

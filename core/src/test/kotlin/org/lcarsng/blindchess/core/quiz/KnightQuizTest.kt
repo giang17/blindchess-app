@@ -24,11 +24,11 @@ class KnightQuizTest {
         KnightQuiz.withKnights(knights, rules)
 
     private fun KnightQuiz.say(vararg names: String, time: Duration = 3.seconds) =
-        evaluate(KnightReply.Squares(sqs(*names), time))
+        evaluate(SquaresReply.Squares(sqs(*names), time))
 
     /** Names all targets of the current knight, one answer each. */
     private fun KnightQuiz.solve(time: Duration = 3.seconds) =
-        targets.fold(this) { q, t -> q.evaluate(KnightReply.Squares(listOf(t), time)) }
+        targets.fold(this) { q, t -> q.evaluate(SquaresReply.Squares(listOf(t), time)) }
 
     @Test
     fun knightMoves() {
@@ -66,7 +66,7 @@ class KnightQuizTest {
     fun foundSquaresScoreAndSolveThePosition() {
         val q1 = quiz().say("b3")
         val v1 = q1.lastVerdict!!
-        assertEquals(KnightOutcome.ANSWERED, v1.outcome)
+        assertEquals(SquaresOutcome.ANSWERED, v1.outcome)
         assertEquals(listOf(NamedSquare(sq("b3"), SquareOutcome.FOUND)), v1.named)
         assertEquals(15, v1.points)
         assertEquals(sqs("c2"), v1.missed)
@@ -152,9 +152,9 @@ class KnightQuizTest {
 
     @Test
     fun skipGivesUpThePositionAndListsTheMissedSquares() {
-        val q = quiz().say("b3").evaluate(KnightReply.Skip)
+        val q = quiz().say("b3").evaluate(SquaresReply.Skip)
         val v = q.lastVerdict!!
-        assertEquals(KnightOutcome.SKIPPED, v.outcome)
+        assertEquals(SquaresOutcome.SKIPPED, v.outcome)
         assertEquals(SkipReason.PLAYER, v.skipReason)
         assertEquals(sqs("c2"), v.missed)
         assertTrue(v.positionDone)
@@ -165,14 +165,14 @@ class KnightQuizTest {
 
     @Test
     fun unusableAnswersInARowSkipThePosition() {
-        val q1 = quiz().evaluate(KnightReply.Silence)
-        assertEquals(KnightOutcome.NO_ANSWER, q1.lastVerdict!!.outcome)
+        val q1 = quiz().evaluate(SquaresReply.Silence)
+        assertEquals(SquaresOutcome.NO_ANSWER, q1.lastVerdict!!.outcome)
         assertEquals(2, q1.lastVerdict!!.attemptsLeft)
-        val q2 = q1.evaluate(KnightReply.Unrecognized)
-        assertEquals(KnightOutcome.NOT_UNDERSTOOD, q2.lastVerdict!!.outcome)
+        val q2 = q1.evaluate(SquaresReply.Unrecognized)
+        assertEquals(SquaresOutcome.NOT_UNDERSTOOD, q2.lastVerdict!!.outcome)
         assertEquals(0, q2.position)
-        val q3 = q2.evaluate(KnightReply.Silence)
-        assertEquals(KnightOutcome.SKIPPED, q3.lastVerdict!!.outcome)
+        val q3 = q2.evaluate(SquaresReply.Silence)
+        assertEquals(SquaresOutcome.SKIPPED, q3.lastVerdict!!.outcome)
         assertEquals(SkipReason.NO_ANSWER, q3.lastVerdict!!.skipReason)
         assertEquals(1, q3.position)
         assertEquals(0, q3.failedAttempts)
@@ -180,18 +180,18 @@ class KnightQuizTest {
 
     @Test
     fun aFailedRecognizerUsesAnAttemptWithItsOwnOutcome() {
-        val q1 = quiz().evaluate(KnightReply.Failed)
-        assertEquals(KnightOutcome.LISTEN_FAILED, q1.lastVerdict!!.outcome)
+        val q1 = quiz().evaluate(SquaresReply.Failed)
+        assertEquals(SquaresOutcome.LISTEN_FAILED, q1.lastVerdict!!.outcome)
         assertEquals(2, q1.lastVerdict!!.attemptsLeft)
         assertEquals("Ich konnte nicht zuhören.", GermanKnightPhrases.feedback(q1))
-        val q3 = q1.evaluate(KnightReply.Failed).evaluate(KnightReply.Failed)
+        val q3 = q1.evaluate(SquaresReply.Failed).evaluate(SquaresReply.Failed)
         assertEquals(SkipReason.LISTEN_FAILED, q3.lastVerdict!!.skipReason)
     }
 
     @Test
     fun anAnswerResetsTheUnusableAttempts() {
-        val q = quiz().evaluate(KnightReply.Silence).evaluate(KnightReply.Silence).say("b3")
-            .evaluate(KnightReply.Silence).evaluate(KnightReply.Silence)
+        val q = quiz().evaluate(SquaresReply.Silence).evaluate(SquaresReply.Silence).say("b3")
+            .evaluate(SquaresReply.Silence).evaluate(SquaresReply.Silence)
         assertEquals(0, q.position)
         assertEquals(2, q.failedAttempts)
     }
@@ -248,6 +248,6 @@ class KnightQuizTest {
     @Test
     fun evaluatingAfterTheEndFails() {
         val lost = quiz().say("a2", "a3", "a4")
-        assertThrows(IllegalStateException::class.java) { lost.evaluate(KnightReply.Skip) }
+        assertThrows(IllegalStateException::class.java) { lost.evaluate(SquaresReply.Skip) }
     }
 }

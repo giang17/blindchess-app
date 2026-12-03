@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.TextUnit
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.quiz.MemoryPhrases
+import org.lcarsng.blindchess.core.quiz.MovesPhrases
 import org.lcarsng.blindchess.core.quiz.Phrases
 import org.lcarsng.blindchess.core.speech.Language
 
@@ -42,4 +43,10 @@ class DemoCaptions(private val language: Language = Settings().languageFor()) {
     /** The question for the black queen. */
     val memoryAsk = MemoryPhrases.of(language).question(MemoryDemo.pieces[1].piece)
     val memoryWrong = said("Falsch, sie stand auf d8.", "Wrong, it was on d8.")
+
+    /** The announcement of the last of [MovesDemo.pieces] shown. */
+    fun movesShown(count: Int) = MovesPhrases.of(language).announce(MovesDemo.pieces[count - 1])
+
+    val movesAsk = said("Richtig: d2. Noch 1.", "Correct: d2. 1 to go.")
+    val movesDone = said("Falsch: f4. Verpasst: e3.", "Wrong: f4. Missed: e3.")
 }

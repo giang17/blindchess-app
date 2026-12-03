@@ -4,69 +4,27 @@ import org.lcarsng.blindchess.core.Square
 import kotlin.random.Random
 import kotlin.time.Duration
 
-/** What the player gave for the current knight, after the speech was parsed (or a tap). */
-sealed interface KnightReply {
-    /**
-     * One or more squares in one answer ("e5 und f6"), in the order they were said. [responseTime]
-     * runs from the end of the spoken text to the first sound (or the tap).
-     */
-    data class Squares(val squares: List<Square>, val responseTime: Duration) : KnightReply {
-        init {
-            require(squares.isNotEmpty()) { "an answer names at least one square" }
-        }
-    }
-
-    /** The player asked to skip the position. */
-    data object Skip : KnightReply
-
-    /** Something was heard, but no square and no command. */
-    data object Unrecognized : KnightReply
-
-    /** Nothing was heard before the timeout: the time was up. */
-    data object Silence : KnightReply
-
-    /** The recognizer failed; not the player's doing, but it uses an attempt like silence. */
-    data object Failed : KnightReply
-}
-
-/** Result of one reply in the knight quiz. */
-enum class KnightOutcome {
-    /** Squares were named; see [KnightVerdict.named]. */
-    ANSWERED,
-    NOT_UNDERSTOOD,
-    NO_ANSWER,
-    LISTEN_FAILED,
-
-    /** The position was given up, by the player or after too many unusable answers. */
-    SKIPPED,
-}
-
-/** What one named square was. Only [WRONG] counts as a mistake. */
-enum class SquareOutcome { FOUND, ALREADY_FOUND, WRONG }
-
-data class NamedSquare(val square: Square, val outcome: SquareOutcome)
-
 /**
  * Verdict on one reply in the knight quiz, with the position as it was after the reply (also
  * when the reply finished it), so the feedback can name what was found and what was missed.
  *
- * @property named the squares of an [KnightOutcome.ANSWERED] reply, in the order they were
+ * @property named the squares of an [SquaresOutcome.ANSWERED] reply, in the order they were
  *   said; squares named after the position was solved or the game was lost are not evaluated
  * @property points points of this reply (without time bonus)
- * @property responseTime only for [KnightOutcome.ANSWERED]
+ * @property responseTime only for [SquaresOutcome.ANSWERED]
  * @property targets all squares the knight reaches
  * @property found the targets found in this position so far
  * @property wrong the wrong squares named in this position so far
  * @property positionDone true if the reply finished the position (all found or skipped); a
  *   game lost in the middle of a position does not finish it
- * @property attemptsLeft for [KnightOutcome.NOT_UNDERSTOOD], [KnightOutcome.NO_ANSWER] and
- *   [KnightOutcome.LISTEN_FAILED]: how many unusable answers in a row are still allowed
+ * @property attemptsLeft for [SquaresOutcome.NOT_UNDERSTOOD], [SquaresOutcome.NO_ANSWER] and
+ *   [SquaresOutcome.LISTEN_FAILED]: how many unusable answers in a row are still allowed
  *   before the position is skipped
- * @property skipReason only for [KnightOutcome.SKIPPED]
+ * @property skipReason only for [SquaresOutcome.SKIPPED]
  */
 data class KnightVerdict(
     val knight: Square,
-    val outcome: KnightOutcome,
+    val outcome: SquaresOutcome,
     val targets: List<Square>,
     val found: Set<Square>,
     val wrong: Set<Square>,
@@ -162,18 +120,18 @@ data class KnightQuiz private constructor(
     fun isNewHighscore(previousBest: Int): Boolean = isFinished && score > previousBest
 
     /** Evaluates [reply] for the current knight and returns the next state. */
-    fun evaluate(reply: KnightReply): KnightQuiz {
+    fun evaluate(reply: SquaresReply): KnightQuiz {
         val knight = checkNotNull(currentKnight) { "the quiz is over" }
         return when (reply) {
-            is KnightReply.Squares -> answer(knight, reply)
-            KnightReply.Skip -> skip(knight, SkipReason.PLAYER)
-            KnightReply.Unrecognized -> retryOrSkip(knight, KnightOutcome.NOT_UNDERSTOOD, SkipReason.NOT_UNDERSTOOD)
-            KnightReply.Silence -> retryOrSkip(knight, KnightOutcome.NO_ANSWER, SkipReason.NO_ANSWER)
-            KnightReply.Failed -> retryOrSkip(knight, KnightOutcome.LISTEN_FAILED, SkipReason.LISTEN_FAILED)
+            is SquaresReply.Squares -> answer(knight, reply)
+            SquaresReply.Skip -> skip(knight, SkipReason.PLAYER)
+            SquaresReply.Unrecognized -> retryOrSkip(knight, SquaresOutcome.NOT_UNDERSTOOD, SkipReason.NOT_UNDERSTOOD)
+            SquaresReply.Silence -> retryOrSkip(knight, SquaresOutcome.NO_ANSWER, SkipReason.NO_ANSWER)
+            SquaresReply.Failed -> retryOrSkip(knight, SquaresOutcome.LISTEN_FAILED, SkipReason.LISTEN_FAILED)
         }
     }
 
-    private fun answer(knight: Square, reply: KnightReply.Squares): KnightQuiz {
+    private fun answer(knight: Square, reply: SquaresReply.Squares): KnightQuiz {
         val targets = knight.knightMoves()
         var found = found
         var wrong = wrong
@@ -212,7 +170,7 @@ data class KnightQuiz private constructor(
             answerTimeTotal = if (timed) answerTimeTotal + reply.responseTime else answerTimeTotal,
             lastVerdict = KnightVerdict(
                 knight = knight,
-                outcome = KnightOutcome.ANSWERED,
+                outcome = SquaresOutcome.ANSWERED,
                 targets = targets,
                 found = found,
                 wrong = wrong,
@@ -224,7 +182,7 @@ data class KnightQuiz private constructor(
         )
     }
 
-    private fun retryOrSkip(knight: Square, outcome: KnightOutcome, reason: SkipReason): KnightQuiz {
+    private fun retryOrSkip(knight: Square, outcome: SquaresOutcome, reason: SkipReason): KnightQuiz {
         val attempts = failedAttempts + 1
         if (attempts >= rules.attemptsPerSquare) return skip(knight, reason)
         return copy(
@@ -249,7 +207,7 @@ data class KnightQuiz private constructor(
         skipped = skipped + 1,
         lastVerdict = KnightVerdict(
             knight = knight,
-            outcome = KnightOutcome.SKIPPED,
+            outcome = SquaresOutcome.SKIPPED,
             targets = knight.knightMoves(),
             found = found,
             wrong = wrong,

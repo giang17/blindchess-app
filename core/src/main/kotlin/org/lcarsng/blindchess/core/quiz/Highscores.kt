@@ -12,7 +12,10 @@ enum class QuizKind(val id: String) {
     KNIGHT("knight"),
 
     /** Memory of pieces: [MemoryQuiz], played by [MemorySession]. */
-    MEMORY("memory");
+    MEMORY("memory"),
+
+    /** Moves of a piece: [MovesQuiz], played by [MovesSession]. */
+    MOVES("moves");
 
     companion object {
         /** The quiz with [id]; null for an unknown one (e.g. stored by a newer app version). */

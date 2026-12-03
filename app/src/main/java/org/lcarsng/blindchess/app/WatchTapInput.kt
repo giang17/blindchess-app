@@ -39,6 +39,8 @@ import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.MemoryActions
 import org.lcarsng.blindchess.shared.MemoryView
+import org.lcarsng.blindchess.shared.MovesActions
+import org.lcarsng.blindchess.shared.MovesView
 import org.lcarsng.blindchess.shared.PieceGlyph
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
@@ -137,6 +139,27 @@ internal fun BoxWithConstraintsScope.KnightTapInput(view: KnightView, actions: K
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             BasicText("♞", style = TextStyle(fontSize = 20.sp, color = colors.accent, lineHeight = 20.sp))
             Label(view.knight, 24.sp, weight = FontWeight.SemiBold)
+        }
+        if (file != null) {
+            Label("${'a' + file}?", 24.sp, colors.accent, weight = FontWeight.SemiBold)
+        } else {
+            CaptionLine(view.caption, view.tone, 11.sp, Modifier.width(d * 0.44f), lines = 3)
+        }
+        CenterButtons(file, back, actions.repeat, actions.skip)
+    }
+}
+
+/**
+ * The moves quiz by taps: the piece asked "♗ c1" in the middle, under it what is said (the
+ * squares found so far, the feedback) or the file picked.
+ */
+@Composable
+internal fun BoxWithConstraintsScope.MovesTapInput(view: MovesView, actions: MovesActions, d: Dp, firstStep: Int? = null) {
+    val colors = LocalQuizColors.current
+    FileRankPicker(d, Triple(view.asked, view.found.size, view.wrong.size), actions.tap, firstStep) { file, back ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            view.asked?.let { PieceGlyph(it.piece, 20.sp) }
+            Label(view.asked?.square?.toString() ?: "", 24.sp, weight = FontWeight.SemiBold)
         }
         if (file != null) {
             Label("${'a' + file}?", 24.sp, colors.accent, weight = FontWeight.SemiBold)

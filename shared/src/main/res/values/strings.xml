@@ -9,6 +9,7 @@
     <string name="quiz_square_colour">Square colour</string>
     <string name="quiz_knight">Knight</string>
     <string name="quiz_memory">Pieces</string>
+    <string name="quiz_moves">Moves</string>
     <!-- Memory quiz: the round is introduced, then each piece shown; the square of the piece asked. -->
     <string name="choose_quiz">Quiz</string>
     <string name="not_played">Not played yet</string>

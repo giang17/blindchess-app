@@ -57,7 +57,7 @@ object GermanKnightPhrases : KnightPhrases {
     override fun feedback(quiz: KnightQuiz): String {
         val verdict = checkNotNull(quiz.lastVerdict) { "no reply evaluated yet" }
         val text = when (verdict.outcome) {
-            KnightOutcome.ANSWERED -> buildList {
+            SquaresOutcome.ANSWERED -> buildList {
                 verdict.named(SquareOutcome.FOUND).takeIf { it.isNotEmpty() }?.let { add("Richtig: ${it.spoken()}.") }
                 verdict.named(SquareOutcome.WRONG).takeIf { it.isNotEmpty() }?.let { add("Falsch: ${it.spoken()}.") }
                 verdict.named(SquareOutcome.ALREADY_FOUND).takeIf { it.isNotEmpty() }
@@ -67,10 +67,10 @@ object GermanKnightPhrases : KnightPhrases {
                     !quiz.isFinished -> add("Noch ${verdict.missed.size}.")
                 }
             }.joinToString(" ")
-            KnightOutcome.NOT_UNDERSTOOD -> "Nicht verstanden. Sag ein Feld wie e5, oder $skip."
-            KnightOutcome.NO_ANSWER -> "Zeit abgelaufen. ${germanTriesLeft(verdict.attemptsLeft)}"
-            KnightOutcome.LISTEN_FAILED -> GERMAN_LISTEN_FAILED
-            KnightOutcome.SKIPPED -> when (verdict.skipReason) {
+            SquaresOutcome.NOT_UNDERSTOOD -> "Nicht verstanden. Sag ein Feld wie e5, oder $skip."
+            SquaresOutcome.NO_ANSWER -> "Zeit abgelaufen. ${germanTriesLeft(verdict.attemptsLeft)}"
+            SquaresOutcome.LISTEN_FAILED -> GERMAN_LISTEN_FAILED
+            SquaresOutcome.SKIPPED -> when (verdict.skipReason) {
                 SkipReason.PLAYER, null -> "Übersprungen. Verpasst: ${verdict.missed.spoken()}."
                 SkipReason.NO_ANSWER -> "Zeit abgelaufen. Verpasst: ${verdict.missed.spoken()}."
                 else -> "Ich überspringe den Springer auf ${verdict.knight}. Verpasst: ${verdict.missed.spoken()}."
@@ -110,7 +110,7 @@ object EnglishKnightPhrases : KnightPhrases {
     override fun feedback(quiz: KnightQuiz): String {
         val verdict = checkNotNull(quiz.lastVerdict) { "no reply evaluated yet" }
         val text = when (verdict.outcome) {
-            KnightOutcome.ANSWERED -> buildList {
+            SquaresOutcome.ANSWERED -> buildList {
                 verdict.named(SquareOutcome.FOUND).takeIf { it.isNotEmpty() }?.let { add("Correct: ${it.spoken()}.") }
                 verdict.named(SquareOutcome.WRONG).takeIf { it.isNotEmpty() }?.let { add("Wrong: ${it.spoken()}.") }
                 verdict.named(SquareOutcome.ALREADY_FOUND).takeIf { it.isNotEmpty() }
@@ -120,10 +120,10 @@ object EnglishKnightPhrases : KnightPhrases {
                     !quiz.isFinished -> add("${verdict.missed.size} to go.")
                 }
             }.joinToString(" ")
-            KnightOutcome.NOT_UNDERSTOOD -> "Sorry, I didn't get that. Say a square like e5, or $skip."
-            KnightOutcome.NO_ANSWER -> "Time's up. ${englishTriesLeft(verdict.attemptsLeft)}"
-            KnightOutcome.LISTEN_FAILED -> ENGLISH_LISTEN_FAILED
-            KnightOutcome.SKIPPED -> when (verdict.skipReason) {
+            SquaresOutcome.NOT_UNDERSTOOD -> "Sorry, I didn't get that. Say a square like e5, or $skip."
+            SquaresOutcome.NO_ANSWER -> "Time's up. ${englishTriesLeft(verdict.attemptsLeft)}"
+            SquaresOutcome.LISTEN_FAILED -> ENGLISH_LISTEN_FAILED
+            SquaresOutcome.SKIPPED -> when (verdict.skipReason) {
                 SkipReason.PLAYER, null -> "Skipped. Missed: ${verdict.missed.spoken()}."
                 SkipReason.NO_ANSWER -> "Time's up. Missed: ${verdict.missed.spoken()}."
                 else -> "Skipping the knight on ${verdict.knight}. Missed: ${verdict.missed.spoken()}."

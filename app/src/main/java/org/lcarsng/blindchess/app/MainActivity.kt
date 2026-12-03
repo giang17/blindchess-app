@@ -66,6 +66,9 @@ import org.lcarsng.blindchess.shared.knightView
 import org.lcarsng.blindchess.shared.MemoryActions
 import org.lcarsng.blindchess.shared.MemoryDemo
 import org.lcarsng.blindchess.shared.memoryView
+import org.lcarsng.blindchess.shared.MovesActions
+import org.lcarsng.blindchess.shared.MovesDemo
+import org.lcarsng.blindchess.shared.movesView
 import org.lcarsng.blindchess.shared.startPage
 
 /** Everything is wired by hand here; the app object lives as long as the process. */
@@ -116,6 +119,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings|knight|knight-wrong|memory-ask|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
+        // moves|moves-ask|moves-done|moves-ready|paused-moves|
         // paused-quiz|paused-knight shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
@@ -185,6 +189,7 @@ class MainActivity : ComponentActivity() {
         val position = game.position.session.collectAsState().value
         val knight = game.knight.session.collectAsState().value
         val memory = game.memory.session.collectAsState().value
+        val moves = game.moves.session.collectAsState().value
         val problem by game.problem.collectAsState()
 
         // The quiz whose screen is shown: the one playing, and once it is paused (a tap on the
@@ -240,6 +245,17 @@ class MainActivity : ComponentActivity() {
                     byTaps = !chosen.listen,
                 )
             }
+            (active ?: pausedKind) == QuizKind.MOVES && moves != null -> {
+                val quiz by moves.state.collectAsState()
+                val stage by moves.stage.collectAsState()
+                val caption by moves.caption.collectAsState()
+                WatchMoves(
+                    movesView(quiz, stage, caption),
+                    MovesActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
+                    paused(quiz.points),
+                    byTaps = !chosen.listen,
+                )
+            }
             settingsOpen -> WatchSettings(chosen.listen) { lifecycleScope.launch { game.settings.setListen(it) } }
             else -> WatchStart(
                 startPage(game, chosen.listen),
@@ -273,6 +289,7 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
     val colour = QuizEntry(QuizKind.POSITION, stringResource(R.string.quiz_square_colour), 105)
     val knight = QuizEntry(QuizKind.KNIGHT, stringResource(R.string.quiz_knight), 0)
     val memoryEntry = QuizEntry(QuizKind.MEMORY, stringResource(R.string.quiz_memory), 0)
+    val movesEntry = QuizEntry(QuizKind.MOVES, stringResource(R.string.quiz_moves), 0)
     val said = DemoCaptions()
     val quiz = QuizView(
         square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
@@ -310,6 +327,11 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
             byTaps = byTaps,
         )
         "paused-memory" -> WatchMemory(MemoryDemo.asking(), paused = WatchPaused(25))
+        "moves-ready" -> WatchStart(StartPage(listOf(movesEntry, colour, knight, memoryEntry)))
+        "moves" -> WatchMoves(MovesDemo.showing(4).copy(caption = said.movesShown(4)))
+        "moves-ask" -> WatchMoves(MovesDemo.asking().copy(caption = said.movesAsk), byTaps = byTaps, firstStep = step)
+        "moves-done" -> WatchMoves(MovesDemo.done().copy(caption = said.movesDone))
+        "paused-moves" -> WatchMoves(MovesDemo.asking(), paused = WatchPaused(75))
         "settings" -> WatchSettings(true)
         "start" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.finished_bonus, 95, 20)), knight, memoryEntry)))
         "paused" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight, memoryEntry)))

@@ -3,7 +3,7 @@ package org.lcarsng.blindchess.shared
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import org.lcarsng.blindchess.core.Square
-import org.lcarsng.blindchess.core.quiz.KnightOutcome
+import org.lcarsng.blindchess.core.quiz.SquaresOutcome
 import org.lcarsng.blindchess.core.quiz.KnightQuiz
 import org.lcarsng.blindchess.core.quiz.KnightResult
 import org.lcarsng.blindchess.core.quiz.SquareOutcome
@@ -66,7 +66,7 @@ fun knightView(quiz: KnightQuiz, stage: Stage, caption: String? = null): KnightV
         is Stage.Listening -> phase = Phase.LISTENING
         Stage.Feedback, Stage.Closing -> if (verdict != null) {
             phase = if (stage == Stage.Closing) Phase.FINISHED else Phase.FEEDBACK
-            if (verdict.outcome == KnightOutcome.ANSWERED) {
+            if (verdict.outcome == SquaresOutcome.ANSWERED) {
                 tone = when {
                     verdict.named(SquareOutcome.WRONG).isNotEmpty() -> Tone.BAD
                     verdict.named(SquareOutcome.FOUND).isNotEmpty() -> Tone.GOOD

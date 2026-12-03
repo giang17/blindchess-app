@@ -161,7 +161,7 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, caption: String? = null): MemoryV
 
 /** Share of [total] ms from [sinceMillis] that is left; runs down frame by frame. */
 @Composable
-private fun timeLeft(sinceMillis: Long, total: Long): Float {
+internal fun timeLeft(sinceMillis: Long, total: Long): Float {
     var now by remember(sinceMillis) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(sinceMillis) {
         while (true) withFrameMillis { now = SystemClock.elapsedRealtime() }

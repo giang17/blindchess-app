@@ -1,8 +1,6 @@
 package org.lcarsng.blindchess.core.quiz
 
 import org.lcarsng.blindchess.core.Piece
-import org.lcarsng.blindchess.core.PieceColor
-import org.lcarsng.blindchess.core.PieceKind
 import org.lcarsng.blindchess.core.PlacedPiece
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
@@ -44,36 +42,17 @@ private fun seconds(locale: Locale, quiz: MemoryQuiz): String? =
 object GermanMemoryPhrases : MemoryPhrases {
     private val skip = Vocabulary.GERMAN.canonical(Command.SKIP)
 
-    private fun noun(kind: PieceKind) = when (kind) {
-        PieceKind.KING -> "König"
-        PieceKind.QUEEN -> "Dame"
-        PieceKind.ROOK -> "Turm"
-        PieceKind.BISHOP -> "Läufer"
-        PieceKind.KNIGHT -> "Springer"
-        PieceKind.PAWN -> "Bauer"
-    }
-
-    private val Piece.feminine get() = kind == PieceKind.QUEEN
-
-    private val Piece.colour get() = if (color == PieceColor.WHITE) "weiß" else "schwarz"
-
-    /** "Weißer Springer", "Weiße Dame". */
-    private fun Piece.named() = colour.replaceFirstChar { it.uppercase() } + (if (feminine) "e " else "er ") + noun(kind)
-
-    /** "der weiße Springer", "die weiße Dame". */
-    private fun Piece.the() = (if (feminine) "die " else "der ") + colour + "e " + noun(kind)
-
     /** "Er stand auf d3." */
-    private fun stood(placed: PlacedPiece) = (if (placed.piece.feminine) "Sie" else "Er") + " stand auf ${placed.square}."
+    private fun stood(placed: PlacedPiece) = GermanPieceNames.pronoun(placed.piece) + " stand auf ${placed.square}."
 
     override fun intro(quiz: MemoryQuiz): String = when {
         quiz.roundIndex == 0 -> "Merk dir ${quiz.pieces} Figuren."
         else -> "Runde ${quiz.round}, ${quiz.pieces} Figuren."
     }
 
-    override fun announce(placed: PlacedPiece) = "${placed.piece.named()} ${placed.square}."
+    override fun announce(placed: PlacedPiece) = "${GermanPieceNames.named(placed.piece)} ${placed.square}."
 
-    override fun question(piece: Piece) = "Wo stand ${piece.the()}?"
+    override fun question(piece: Piece) = "Wo stand ${GermanPieceNames.the(piece)}?"
 
     override fun feedback(quiz: MemoryQuiz): String {
         val verdict = checkNotNull(quiz.lastVerdict) { "no reply evaluated yet" }
@@ -110,7 +89,7 @@ object GermanMemoryPhrases : MemoryPhrases {
 object EnglishMemoryPhrases : MemoryPhrases {
     private val skip = Vocabulary.ENGLISH.canonical(Command.SKIP)
 
-    private fun Piece.named() = (if (color == PieceColor.WHITE) "white " else "black ") + kind.name.lowercase()
+    private fun Piece.named() = EnglishPieceNames.named(this)
 
     private fun stood(placed: PlacedPiece) = "It was on ${placed.square}."
 

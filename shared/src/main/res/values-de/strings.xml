@@ -9,6 +9,7 @@
     <string name="quiz_square_colour">Feldfarbe</string>
     <string name="quiz_knight">Springer</string>
     <string name="quiz_memory">Figuren</string>
+    <string name="quiz_moves">Züge</string>
     <!-- Merkquiz: die Runde wird angesagt, dann jede Figur gezeigt; das Feld der gefragten Figur. -->
     <string name="choose_quiz">Quiz</string>
     <string name="not_played">Noch nicht gespielt</string>

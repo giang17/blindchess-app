@@ -288,7 +288,7 @@ class KnightSessionTest {
         session.press(Command.SKIP)
         runCurrent()
 
-        assertEquals(KnightOutcome.SKIPPED, session.state.value.lastVerdict!!.outcome)
+        assertEquals(SquaresOutcome.SKIPPED, session.state.value.lastVerdict!!.outcome)
         job.cancel()
     }
 
