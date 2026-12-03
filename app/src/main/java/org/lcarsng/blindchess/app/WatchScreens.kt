@@ -48,7 +48,7 @@ import org.lcarsng.blindchess.shared.toneColor
 // The screens of the watch app. Sizes follow the round screen.
 
 @Composable
-private fun Watch(content: @Composable BoxWithConstraintsScope.() -> Unit) {
+internal fun Watch(content: @Composable BoxWithConstraintsScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center, content = content)
 }
 
@@ -101,47 +101,6 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: Watc
         Row(bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill(stringResource(R.string.white).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, onClick = actions.white)
             Pill(stringResource(R.string.black).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, onClick = actions.black)
-        }
-    }
-}
-
-// --- Start: one large button per quiz, the one played last on top, highscore inside; the
-// settings on a page of their own (user 02.12.2026: variant A of the matrix
-// 2026-12-02_uhr-auswahl-varianten.png in the documentation repository) ------------------------
-
-/** The start: a button per quiz, under them "new" for a paused game and the settings. */
-@Composable
-fun WatchStart(page: StartPage, actions: StartPageActions = StartPageActions(), openSettings: () -> Unit = {}) = Watch {
-    val d = maxWidth
-    val colors = LocalQuizColors.current
-    val first = page.entries.first()
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        // The game that just ended or is paused, above the buttons.
-        first.note?.let { Label(it.uppercase(), 11.sp, toneColor(first.noteTone), modifier = Modifier.width(d * 0.7f)) }
-        page.problem?.let { Label(it, 10.sp, colors.bad, modifier = Modifier.width(d * 0.7f)) }
-        // Three quizzes need flatter buttons to stay inside the round screen.
-        val (wide, high) = if (page.entries.size > 2) d * 0.76f to d * 0.19f else d * 0.8f to d * 0.25f
-        page.entries.forEach { entry ->
-            Box(
-                Modifier.width(wide).height(high).clip(RoundedCornerShape(50)).background(colors.accent)
-                    .clickable(role = Role.Button) { actions.play(entry.kind) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Label(entry.name.uppercase(), 24.sp, colors.onAccent, weight = FontWeight.SemiBold)
-                    Label(
-                        if (entry.resumable) stringResource(R.string.resume).uppercase()
-                        else "${stringResource(R.string.highscore).uppercase()} ${entry.highscore}",
-                        11.sp, colors.onAccent.copy(alpha = 0.75f),
-                    )
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (first.resumable) {
-                Pill(stringResource(R.string.new_game_short).uppercase(), Modifier.width(d * 0.22f), height = 30.dp, size = 12.sp) { actions.newGame(first.kind) }
-            }
-            Pill(stringResource(R.string.settings).uppercase(), Modifier.width(d * 0.4f), height = 30.dp, size = 12.sp, onClick = openSettings)
         }
     }
 }
