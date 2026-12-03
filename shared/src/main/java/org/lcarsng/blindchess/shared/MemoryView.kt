@@ -226,7 +226,13 @@ fun lastGame(quiz: MemoryQuiz?, result: MemoryResult?): String? = when {
 fun PieceGlyph(piece: Piece, size: TextUnit, modifier: Modifier = Modifier) {
     // The drawings leave a margin in their 45 × 45 box: a quarter larger, as tall as a symbol of the font.
     val side = with(LocalDensity.current) { size.toDp() } * 1.25f
-    Box(modifier.size(side), contentAlignment = Alignment.Center) {
+    PieceGlyph(piece, modifier.size(side))
+}
+
+/** A piece filling the box the [modifier] gives it (45 × 45 drawing with a margin, see above). */
+@Composable
+fun PieceGlyph(piece: Piece, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         piece.halo()?.let { Image(painterResource(it), null, Modifier.fillMaxSize()) }
         Image(painterResource(piece.drawable()), null, Modifier.fillMaxSize())
     }

@@ -127,7 +127,10 @@ private fun Board(view: MemoryView, tap: (Square) -> Unit, modifier: Modifier = 
                         Modifier.weight(1f).fillMaxSize().background(fill).clickable(role = Role.Button) { tap(square) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        view.pieces.firstOrNull { it.square == square }?.let { PieceGlyph(it.piece, 34.sp) }
+                        // The drawing as large as the square (user 03.12.2026: variant A of the matrix
+                        // 2026-12-03_handy-figuren-groesse-varianten.png in the documentation repository;
+                        // rejected: 34 sp, and 1.1 or 1.2 times the square).
+                        view.pieces.firstOrNull { it.square == square }?.let { PieceGlyph(it.piece, Modifier.fillMaxSize()) }
                     }
                 }
             }
