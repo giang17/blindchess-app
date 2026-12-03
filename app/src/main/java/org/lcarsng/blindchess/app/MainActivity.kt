@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Screenshots (debug builds): --es demo ask|wrong|ready|start|paused|settings|knight|knight-wrong|memory-ask|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
-        // moves|moves-ask|moves-done|moves-over|moves-ready|paused-moves|
+        // moves|moves-memorize|moves-ask|moves-done|moves-over|moves-ready|paused-moves|
         // paused-quiz|paused-knight shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
@@ -329,6 +329,7 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
         "paused-memory" -> WatchMemory(MemoryDemo.asking(), paused = WatchPaused(25))
         "moves-ready" -> WatchStart(StartPage(listOf(movesEntry, colour, knight, memoryEntry)))
         "moves" -> WatchMoves(MovesDemo.showing(4).copy(caption = said.movesShown(4)))
+        "moves-memorize" -> WatchMoves(MovesDemo.showing(4).copy(caption = said.movesShown(4), memorizing = true))
         "moves-ask" -> WatchMoves(MovesDemo.asking().copy(caption = said.movesAsk), byTaps = byTaps, firstStep = step)
         "moves-done" -> WatchMoves(MovesDemo.done().copy(caption = said.movesDone))
         "moves-over" -> WatchMoves(MovesDemo.done().copy(caption = said.movesOver, mistakes = 3, points = -9))

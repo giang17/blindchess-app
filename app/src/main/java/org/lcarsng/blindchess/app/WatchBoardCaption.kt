@@ -1,15 +1,17 @@
 package org.lcarsng.blindchess.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -17,29 +19,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
-import org.lcarsng.blindchess.shared.Tone
-import org.lcarsng.blindchess.shared.toneColor
 
 /**
- * The spoken text over a board on a screen [d] wide: in the middle of the round screen, where its
- * lines are longest, in white on an almost solid box framed in the colour of the verdict, so that
- * it stays readable over red and green squares. Below the board a long text ran into it and was
- * lost on a red square (user 03.12.2026: variant C of the matrix
- * 2026-12-03_uhr-text-ueber-brett-varianten.png in the documentation repository; rejected: A and B,
- * the text in the colour of the verdict on a 70 % or 45 % dark box).
+ * The spoken text over a board on a screen [d] wide: white in the middle of the round screen, where
+ * its lines are longest, on a dark veil as large as the circle inside the ring (black, 60 %
+ * transparent), so that the board still shows through. [shown] false fades it out, so that the
+ * board can be seen once the text is said (the time to memorize a piece).
+ *
+ * User 03.12.2026: before, a long text ran from a narrow line below the board into it and was lost
+ * on a red square; a framed box in the middle (variant C of 2026-12-03_uhr-text-ueber-brett-varianten.png
+ * in the documentation repository) was replaced the same evening by this simpler veil.
  */
 @Composable
-fun BoxScope.BoardCaption(caption: String?, tone: Tone, d: Dp) {
-    if (caption.isNullOrBlank()) return
-    val colors = LocalQuizColors.current
-    val frame = if (tone == Tone.NEUTRAL) colors.accent else toneColor(tone)
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        Modifier.align(BiasAlignment(0f, 0.02f)).width(d * 0.84f)
-            .background(Color.Black.copy(alpha = 0.88f), shape).border(1.5.dp, frame, shape)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+fun BoxScope.BoardCaption(caption: String?, d: Dp, shown: Boolean = true) {
+    AnimatedVisibility(
+        visible = shown && !caption.isNullOrBlank(),
+        modifier = Modifier.matchParentSize(),
+        enter = fadeIn(),
+        exit = fadeOut(),
     ) {
-        Label(caption, 15.sp, colors.text)
+        // Inside the ring (2 dp padding + 7 dp stroke), so the ring keeps its colour.
+        Box(
+            Modifier.fillMaxSize().padding(9.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Label(caption ?: "", 15.sp, LocalQuizColors.current.text, modifier = Modifier.width(d * 0.8f))
+        }
     }
 }

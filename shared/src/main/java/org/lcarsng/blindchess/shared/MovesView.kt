@@ -50,6 +50,8 @@ data class MovesView(
     val tone: Tone = Tone.NEUTRAL,
     val timeLeft: Float = 1f,
     val caption: String? = null,
+    /** The piece shown has been announced and the time to memorize it runs: the board is to be seen. */
+    val memorizing: Boolean = false,
 )
 
 /** What the board and buttons of the moves quiz do. */
@@ -77,12 +79,14 @@ fun movesView(quiz: MovesQuiz, stage: Stage, caption: String? = null): MovesView
     var tone = Tone.NEUTRAL
     var phase = Phase.SPEAKING
     var timeLeft = 1f
+    var memorizing = false
     when (stage) {
         is Stage.Showing -> {
             pieces = quiz.placed.take(stage.visible)
             latest = pieces.lastOrNull()
             asked = null
             stage.pauseSinceMillis?.let { timeLeft = timeLeft(it, stage.pause.inWholeMilliseconds) }
+            memorizing = stage.pauseSinceMillis != null
         }
         is Stage.Listening -> {
             phase = Phase.LISTENING
@@ -126,6 +130,7 @@ fun movesView(quiz: MovesQuiz, stage: Stage, caption: String? = null): MovesView
         tone = tone,
         timeLeft = timeLeft,
         caption = caption,
+        memorizing = memorizing,
     )
 }
 
