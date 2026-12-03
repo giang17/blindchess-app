@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.selects.select
 import org.lcarsng.blindchess.core.Clock
 import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Heard
 import org.lcarsng.blindchess.core.speech.Listener
 import org.lcarsng.blindchess.core.speech.Speaker
@@ -30,6 +31,15 @@ internal sealed interface Answer<out B> {
 
     /** The recognizer failed (no network, no microphone, an error of the engine). */
     data object Failed : Answer<Nothing>
+}
+
+/** A press in a quiz that asks for squares (knight, memory): a button, or a square tapped on the board. */
+internal sealed interface SquarePress {
+    /** Repeat or skip; the colours have no meaning there and are ignored. */
+    data class Button(val command: Command) : SquarePress
+
+    /** A tapped square is an answer like a spoken one. */
+    data class Tap(val square: Square) : SquarePress
 }
 
 /**

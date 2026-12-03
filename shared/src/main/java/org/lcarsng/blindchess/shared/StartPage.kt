@@ -51,6 +51,8 @@ fun startPage(game: Game, listen: Boolean): StartPage {
     val positionResult by game.position.result.collectAsState()
     val knightQuiz = game.knight.session.collectAsState().value?.state?.collectAsState()?.value
     val knightResult by game.knight.result.collectAsState()
+    val memoryQuiz = game.memory.session.collectAsState().value?.state?.collectAsState()?.value
+    val memoryResult by game.memory.result.collectAsState()
 
     val position = QuizEntry(
         QuizKind.POSITION, stringResource(R.string.quiz_square_colour), highscores[QuizKind.POSITION],
@@ -66,8 +68,15 @@ fun startPage(game: Game, listen: Boolean): StartPage {
         resumable = knightQuiz != null && !knightQuiz.isFinished,
         end = endView(knightQuiz, knightResult),
     )
+    val memory = QuizEntry(
+        QuizKind.MEMORY, stringResource(R.string.quiz_memory), highscores[QuizKind.MEMORY],
+        note = lastGame(memoryQuiz, memoryResult),
+        noteTone = if (memoryResult?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
+        resumable = memoryQuiz != null && !memoryQuiz.isFinished,
+        end = endView(memoryQuiz, memoryResult),
+    )
     return StartPage(
-        entries = listOf(position, knight).sortedBy { if (it.kind == last) 0 else 1 },
+        entries = listOf(position, knight, memory).sortedBy { if (it.kind == last) 0 else 1 },
         listen = listen,
         problem = problem?.let { stringResource(R.string.voice_error, it) },
     )

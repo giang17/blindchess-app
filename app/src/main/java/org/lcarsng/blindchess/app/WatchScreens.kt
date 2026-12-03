@@ -119,9 +119,11 @@ fun WatchStart(page: StartPage, actions: StartPageActions = StartPageActions(), 
         // The game that just ended or is paused, above the buttons.
         first.note?.let { Label(it.uppercase(), 11.sp, toneColor(first.noteTone), modifier = Modifier.width(d * 0.7f)) }
         page.problem?.let { Label(it, 10.sp, colors.bad, modifier = Modifier.width(d * 0.7f)) }
+        // Three quizzes need flatter buttons to stay inside the round screen.
+        val (wide, high) = if (page.entries.size > 2) d * 0.76f to d * 0.19f else d * 0.8f to d * 0.25f
         page.entries.forEach { entry ->
             Box(
-                Modifier.width(d * 0.8f).height(d * 0.25f).clip(RoundedCornerShape(50)).background(colors.accent)
+                Modifier.width(wide).height(high).clip(RoundedCornerShape(50)).background(colors.accent)
                     .clickable(role = Role.Button) { actions.play(entry.kind) },
                 contentAlignment = Alignment.Center,
             ) {

@@ -15,6 +15,9 @@ import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.quiz.KnightQuiz
 import org.lcarsng.blindchess.core.quiz.KnightResult
 import org.lcarsng.blindchess.core.quiz.KnightSession
+import org.lcarsng.blindchess.core.quiz.MemoryQuiz
+import org.lcarsng.blindchess.core.quiz.MemoryResult
+import org.lcarsng.blindchess.core.quiz.MemorySession
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.quiz.QuizSession
@@ -68,7 +71,7 @@ class QuizSlot<S : Any, R : Any> internal constructor(
  *
  * @param recognizers listeners per language that replace the system recognizer (the watch:
  *   Vosk for German); called once with the trace flag of the build. They get the vocabulary of
- *   the quiz with each listening: colours and commands, or the squares of the knight quiz.
+ *   the quiz with each listening: colours and commands, or the squares of the knight and memory quizzes.
  */
 class Game(
     private val context: Context,
@@ -120,10 +123,21 @@ class Game(
         isFinished = { it.state.value.isFinished },
     )
 
+    /** The memory quiz. */
+    val memory = QuizSlot<MemorySession, MemoryResult>(
+        QuizKind.MEMORY,
+        create = { speaker, listener, highscores, language ->
+            MemorySession(MemoryQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language)
+        },
+        run = { it.run() },
+        isFinished = { it.state.value.isFinished },
+    )
+
     /** The game of [kind]: its session, its result, whether it is paused. */
     fun slot(kind: QuizKind): QuizSlot<*, *> = when (kind) {
         QuizKind.POSITION -> position
         QuizKind.KNIGHT -> knight
+        QuizKind.MEMORY -> memory
     }
 
     private val mutableActive = MutableStateFlow<QuizKind?>(null)
@@ -222,12 +236,17 @@ class Game(
         when (active.value) {
             QuizKind.POSITION -> position.session.value?.press(command)
             QuizKind.KNIGHT -> knight.session.value?.press(command)
+            QuizKind.MEMORY -> memory.session.value?.press(command)
             null -> Unit
         }
     }
 
-    /** A square tapped on the board of the knight quiz: an answer like a spoken square. */
+    /** A square tapped on the board of the knight or memory quiz: an answer like a spoken square. */
     fun tap(square: Square) {
-        if (active.value == QuizKind.KNIGHT) knight.session.value?.tap(square)
+        when (active.value) {
+            QuizKind.KNIGHT -> knight.session.value?.tap(square)
+            QuizKind.MEMORY -> memory.session.value?.tap(square)
+            else -> Unit
+        }
     }
 }

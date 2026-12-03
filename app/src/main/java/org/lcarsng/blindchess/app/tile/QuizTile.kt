@@ -68,6 +68,7 @@ class QuizTile : GlanceWearWidget() {
         val name = when (kind) {
             QuizKind.POSITION -> org.lcarsng.blindchess.shared.R.string.quiz_square_colour
             QuizKind.KNIGHT -> org.lcarsng.blindchess.shared.R.string.quiz_knight
+            QuizKind.MEMORY -> org.lcarsng.blindchess.shared.R.string.quiz_memory
         }
         val texts = Texts(
             highscore = context.getString(org.lcarsng.blindchess.shared.R.string.highscore).uppercase(),

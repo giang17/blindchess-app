@@ -8,6 +8,18 @@
     <string name="voice_error">Sprache ist nicht verfügbar: %1$s</string>
     <string name="quiz_square_colour">Feldfarbe</string>
     <string name="quiz_knight">Springer</string>
+    <string name="quiz_memory">Figuren</string>
+    <!-- Merkquiz: die Runde wird angesagt, dann jede Figur gezeigt; das Feld der gefragten Figur. -->
+    <plurals name="memory_pieces">
+        <item quantity="one">Merk dir %d Figur</item>
+        <item quantity="other">Merk dir %d Figuren</item>
+    </plurals>
+    <string name="memory_memorize">Merken · %1$d von %2$d</string>
+    <string name="memory_where">Wo?</string>
+    <string name="memory_correct">Richtig · %1$s</string>
+    <string name="memory_wrong">Falsch · stand auf %1$s</string>
+    <string name="memory_skipped">Übersprungen · stand auf %1$s</string>
+    <string name="memory_time_up">Zeit um · stand auf %1$s</string>
     <string name="choose_quiz">Quiz</string>
     <string name="not_played">Noch nicht gespielt</string>
     <string name="knight_found_of">Richtig · %1$d von %2$d</string>

@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.phone.ui.KnightScreen
+import org.lcarsng.blindchess.phone.ui.MemoryScreen
 import org.lcarsng.blindchess.phone.ui.Paused
 import org.lcarsng.blindchess.phone.ui.QuizScreen
 import org.lcarsng.blindchess.phone.ui.StartScreen
@@ -39,6 +40,10 @@ import org.lcarsng.blindchess.shared.Game
 import org.lcarsng.blindchess.shared.KnightActions
 import org.lcarsng.blindchess.shared.KnightView
 import org.lcarsng.blindchess.shared.LocalQuizColors
+import org.lcarsng.blindchess.shared.MemoryActions
+import org.lcarsng.blindchess.shared.MemoryDemo
+import org.lcarsng.blindchess.shared.memoryView
+import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.shared.Phase
 import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizColors
@@ -80,7 +85,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Design comparisons and screenshots (debug builds): --es demo ask|wrong|ready|paused|end|best|over|
-        // knight|knight-wrong|knight-ready|paused-quiz|paused-knight shows a screen with made-up content,
+        // knight|knight-wrong|knight-ready|paused-quiz|paused-knight|
+        // memory|memory-ask|memory-wrong|memory-ready|paused-memory shows a screen with made-up content,
         // without sound; also while the phone is locked.
         val demo = intent.getStringExtra("demo")
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -134,6 +140,7 @@ class MainActivity : ComponentActivity() {
 
         val position = game.position.session.collectAsState().value
         val knight = game.knight.session.collectAsState().value
+        val memory = game.memory.session.collectAsState().value
         val problem by game.problem.collectAsState()
 
         // The quiz whose screen is shown: the one playing, and once it is paused (by the button
@@ -167,6 +174,20 @@ class MainActivity : ComponentActivity() {
                 KnightScreen(
                     knightView(quiz, stage, chosen.listen),
                     KnightActions(
+                        tap = game::tap,
+                        repeat = { game.press(Command.REPEAT) },
+                        skip = { game.press(Command.SKIP) },
+                        pause = game::pause,
+                    ),
+                    paused(quiz.points),
+                )
+            }
+            QuizKind.MEMORY if memory != null -> {
+                val quiz by memory.state.collectAsState()
+                val stage by memory.stage.collectAsState()
+                MemoryScreen(
+                    memoryView(quiz, stage, chosen.listen),
+                    MemoryActions(
                         tap = game::tap,
                         repeat = { game.press(Command.REPEAT) },
                         skip = { game.press(Command.SKIP) },
@@ -211,13 +232,14 @@ private fun Themed(palette: String? = null, content: @Composable () -> Unit) {
 private fun DemoScreen(demo: String) {
     val colour = QuizEntry(QuizKind.POSITION, stringResource(R.string.quiz_square_colour), 105)
     val knight = QuizEntry(QuizKind.KNIGHT, stringResource(R.string.quiz_knight), 0)
+    val memoryEntry = QuizEntry(QuizKind.MEMORY, stringResource(R.string.quiz_memory), 0)
     val ends = mapOf(
         "end" to EndView(95, 20, 8, 1, 3, newHighscore = false, gameOver = false),
         "best" to EndView(120, 30, 9, 0, 3, newHighscore = true, gameOver = false),
         "over" to EndView(25, 0, 4, 3, 3, newHighscore = false, gameOver = true),
     )
     ends[demo]?.let { end ->
-        StartScreen(StartPage(listOf(colour.copy(highscore = if (end.newHighscore) 120 else 105, end = end), knight)))
+        StartScreen(StartPage(listOf(colour.copy(highscore = if (end.newHighscore) 120 else 105, end = end), knight, memoryEntry)))
         return
     }
     val square = QuizView(
@@ -236,9 +258,19 @@ private fun DemoScreen(demo: String) {
                 message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
             ),
         )
-        "ready" -> StartScreen(StartPage(listOf(colour, knight)))
-        "paused" -> StartScreen(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight)))
-        "knight-ready" -> StartScreen(StartPage(listOf(knight, colour)))
+        "ready" -> StartScreen(StartPage(listOf(colour, knight, memoryEntry)))
+        "memory-ready" -> StartScreen(StartPage(listOf(memoryEntry, colour, knight)))
+        "memory" -> MemoryScreen(MemoryDemo.showing(3, stringResource(R.string.memory_memorize, 3, 4)))
+        "memory-ask" -> MemoryScreen(MemoryDemo.asking(stringResource(R.string.listening)))
+        "memory-wrong" -> MemoryScreen(
+            MemoryDemo.asking(stringResource(R.string.memory_wrong, "d8")).copy(
+                pieces = listOf(MemoryDemo.pieces[1]), answer = MemoryDemo.pieces[1].square, wrong = Square.parse("d7"),
+                phase = Phase.FEEDBACK, tone = Tone.BAD, timeLeft = 1f, mistakes = 2, points = 20,
+            ),
+        )
+        "paused-memory" -> MemoryScreen(MemoryDemo.asking("").copy(phase = Phase.SPEAKING, timeLeft = 1f), paused = Paused(25))
+        "paused" -> StartScreen(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight, memoryEntry)))
+        "knight-ready" -> StartScreen(StartPage(listOf(knight, colour, memoryEntry)))
         "knight" -> KnightScreen(knightView)
         "paused-quiz" -> QuizScreen(square.copy(phase = Phase.SPEAKING, message = "", listenLeft = 1f), paused = Paused(25))
         "paused-knight" -> KnightScreen(
@@ -252,3 +284,4 @@ private fun DemoScreen(demo: String) {
         else -> QuizScreen(square)
     }
 }
+

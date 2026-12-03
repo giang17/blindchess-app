@@ -19,15 +19,6 @@ import kotlin.time.Duration.Companion.seconds
 /** Outcome of a finished [KnightSession.run]. */
 data class KnightResult(val quiz: KnightQuiz, val previousBest: Int, val newHighscore: Boolean)
 
-/** A press in the knight quiz: a button, or a square tapped on the board. */
-sealed interface KnightPress {
-    /** Repeat or skip; the colours have no meaning here and are ignored. */
-    data class Button(val command: Command) : KnightPress
-
-    /** A tapped square is an answer like a spoken one. */
-    data class Tap(val square: Square) : KnightPress
-}
-
 /**
  * Plays the knight quiz by voice and taps, with the same flow as [QuizSession] (the
  * [Prompter]): speak, listen, evaluate, speak.
@@ -62,7 +53,7 @@ class KnightSession(
     private val parser = SquareParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
     private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
-    private val prompter = Prompter<KnightPress>(speaker, listener, clock, listenTimeout, mutableStage)
+    private val prompter = Prompter<SquarePress>(speaker, listener, clock, listenTimeout, mutableStage)
 
     /** The quiz as it is now, for the user interface. */
     val state: StateFlow<KnightQuiz> = mutableState.asStateFlow()
@@ -75,12 +66,12 @@ class KnightSession(
      * within a position is spoken or listened to; at other times it has no effect.
      */
     fun press(command: Command) {
-        prompter.press(KnightPress.Button(command))
+        prompter.press(SquarePress.Button(command))
     }
 
     /** A square was tapped on the board: an answer like a spoken square. */
     fun tap(square: Square) {
-        prompter.press(KnightPress.Tap(square))
+        prompter.press(SquarePress.Tap(square))
     }
 
     /** Plays until the game is over, then compares and saves the highscore. */
@@ -138,8 +129,8 @@ class KnightSession(
                 }
                 is Answer.Pressed -> {
                     said = when (val press = answer.button) {
-                        is KnightPress.Button -> SquareAnswer.Said(press.command)
-                        is KnightPress.Tap -> SquareAnswer.Squares(listOf(press.square))
+                        is SquarePress.Button -> SquareAnswer.Said(press.command)
+                        is SquarePress.Tap -> SquareAnswer.Squares(listOf(press.square))
                     }
                     responseTime = answer.responseTime
                 }

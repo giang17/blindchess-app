@@ -42,6 +42,18 @@ sealed interface Stage {
 
     /** The game is over and the result is being spoken. */
     data object Closing : Stage
+
+    /**
+     * Memory quiz: the pieces of the round are being shown, the first [visible] of
+     * [MemoryQuiz.placed] are on screen (0 while the round is introduced). While the newest one
+     * is announced [pauseSinceMillis] is null; then the player has [pause] from
+     * [pauseSinceMillis] ([Clock] time) to memorize it.
+     */
+    data class Showing(
+        val visible: Int,
+        val pauseSinceMillis: Long? = null,
+        val pause: Duration = Duration.ZERO,
+    ) : Stage
 }
 
 /** Outcome of a finished [QuizSession.run]. */

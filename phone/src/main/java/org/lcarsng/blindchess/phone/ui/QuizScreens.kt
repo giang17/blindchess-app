@@ -7,7 +7,10 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import org.lcarsng.blindchess.core.PieceKind
 import org.lcarsng.blindchess.core.quiz.QuizKind
+import org.lcarsng.blindchess.shared.solid
+import org.lcarsng.blindchess.shared.ChessPieces
 import org.lcarsng.blindchess.shared.QuizEntry
 import org.lcarsng.blindchess.shared.StartPage
 import org.lcarsng.blindchess.shared.StartPageActions
@@ -307,7 +310,7 @@ private fun QuizBar(entry: QuizEntry, onClick: () -> Unit) {
     }
 }
 
-/** The symbol of a quiz: a white and a black square, or a knight. */
+/** The symbol of a quiz: a white and a black square, a knight, or a queen for the memory quiz. */
 @Composable
 private fun QuizSymbol(kind: QuizKind, size: Dp, color: Color) {
     when (kind) {
@@ -318,6 +321,7 @@ private fun QuizSymbol(kind: QuizKind, size: Dp, color: Color) {
             drawRect(color, Offset(0f, 0f), this.size, style = Stroke(3.dp.toPx()))
         }
         QuizKind.KNIGHT -> KnightGlyph((size.value * 0.95f).sp, color)
+        QuizKind.MEMORY -> BasicText(PieceKind.QUEEN.solid(), style = TextStyle(fontFamily = ChessPieces, fontSize = (size.value * 0.95f).sp, color = color, lineHeight = (size.value * 0.95f).sp))
     }
 }
 

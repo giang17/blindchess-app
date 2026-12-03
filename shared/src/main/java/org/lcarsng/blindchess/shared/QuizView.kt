@@ -129,7 +129,7 @@ fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean): QuizView {
         is Stage.Asking -> stage.square
         is Stage.Listening -> stage.square
         Stage.Feedback, Stage.Closing -> verdict?.square
-        Stage.Idle -> quiz.currentSquare
+        Stage.Idle, is Stage.Showing -> quiz.currentSquare
     } ?: quiz.currentSquare ?: verdict?.square
     val index = quiz.squares.indexOf(square).coerceAtLeast(0)
 

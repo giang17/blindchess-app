@@ -51,7 +51,8 @@ class HighscoresTest {
 
     @Test
     fun `fields round trip and unknown fields are ignored`() {
-        val highscores = Highscores.of(QuizKind.POSITION to 5, QuizKind.KNIGHT to 140)
+        val highscores = Highscores.of(QuizKind.POSITION to 5, QuizKind.KNIGHT to 140, QuizKind.MEMORY to 230)
+        assertEquals(mapOf("best" to 5, "best_knight" to 140, "best_memory" to 230), highscores.toFields())
         assertEquals(highscores, Highscores.fromFields(highscores.toFields() + ("best_bishop" to 9)))
     }
 
@@ -65,6 +66,7 @@ class HighscoresTest {
     fun `quiz ids are stable`() {
         assertEquals("position", QuizKind.POSITION.id)
         assertEquals("knight", QuizKind.KNIGHT.id)
+        assertEquals("memory", QuizKind.MEMORY.id)
         assertEquals(QuizKind.KNIGHT, QuizKind.of("knight"))
         assertNull(QuizKind.of("bishop"))
         assertNull(QuizKind.of(null))
