@@ -49,4 +49,8 @@ class DemoCaptions(private val language: Language = Settings().languageFor()) {
 
     val movesAsk = said("Richtig: d2. Noch 1.", "Correct: d2. 1 to go.")
     val movesDone = said("Falsch: f4. Verpasst: e3.", "Wrong: f4. Missed: e3.")
+    val movesOver = said(
+        "Spiel vorbei nach 3 Fehlern. -9 Punkte. Im Schnitt 0,4 Sekunden je Antwort.",
+        "Game over after 3 mistakes. -9 points. On average 0.4 seconds per answer.",
+    )
 }

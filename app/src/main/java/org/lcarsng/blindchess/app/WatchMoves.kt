@@ -85,7 +85,7 @@ fun WatchMoves(
             view.asked == null || view.done -> {
                 Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.72f)))
                 MovesBoard(view, d * 0.56f, view.pieces, 15.sp, Modifier.align(BiasAlignment(0f, 0.02f)).then(pause))
-                CaptionLine(view.caption, view.tone, 13.sp, Modifier.align(BiasAlignment(0f, 0.74f)).width(d * 0.6f), lines = 1)
+                BoardCaption(view.caption, view.tone, d)
             }
             byTaps -> MovesTapInput(view, actions, d, firstStep)
             else -> {

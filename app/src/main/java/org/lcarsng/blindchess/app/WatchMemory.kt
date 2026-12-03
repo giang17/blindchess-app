@@ -125,5 +125,5 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.SmallBoar
             ) { PieceGlyph(placed.piece, 15.sp) }
         }
     }
-    CaptionLine(view.caption, view.tone, 13.sp, Modifier.align(BiasAlignment(0f, 0.74f)).width(d * 0.6f), lines = 1)
+    BoardCaption(view.caption, view.tone, d)
 }
