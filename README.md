@@ -32,3 +32,8 @@ Needs JDK 25 (e.g. the one bundled with Android Studio) and the Android SDK (`lo
 ## Font
 
 The font Antonio is licensed under the SIL Open Font License 1.1 (`shared/OFL-Antonio.txt`).
+
+## Chess pieces
+
+The drawings of the pieces (`shared/src/main/res/drawable/piece_*.xml`) are by Cburnett
+(Wikimedia Commons, 2006), used under the BSD licence (`shared/LICENSE-chess-pieces.txt`).

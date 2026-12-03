@@ -10,8 +10,6 @@ import androidx.compose.ui.unit.TextUnit
 import org.lcarsng.blindchess.core.PieceKind
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.shared.QuizSymbol
-import org.lcarsng.blindchess.shared.solid
-import org.lcarsng.blindchess.shared.ChessPieces
 import org.lcarsng.blindchess.shared.QuizEntry
 import org.lcarsng.blindchess.shared.StartPage
 import org.lcarsng.blindchess.shared.StartPageActions

@@ -1,8 +1,11 @@
 package org.lcarsng.blindchess.shared
 
 import android.os.SystemClock
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,14 +16,11 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.TextUnit
 import org.lcarsng.blindchess.core.Piece
 import org.lcarsng.blindchess.core.PieceColor
@@ -32,6 +32,9 @@ import org.lcarsng.blindchess.core.quiz.MemoryResult
 import org.lcarsng.blindchess.core.quiz.Outcome
 import org.lcarsng.blindchess.core.quiz.SkipReason
 import org.lcarsng.blindchess.core.quiz.Stage
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * What the screen of the memory quiz shows (phase 6): while a round is shown the pieces so far
@@ -206,41 +209,50 @@ fun lastGame(quiz: MemoryQuiz?, result: MemoryResult?): String? = when {
     else -> stringResource(R.string.finished_with, quiz.score)
 }
 
-// --- Pieces as chess symbols --------------------------------------------------------------------
+// --- Pieces as drawings --------------------------------------------------------------------------
 
 /**
- * The chess symbols of Noto Sans Symbols 2 (SIL Open Font License 1.1, see
- * OFL-NotoSansSymbols2.txt in this module), the twelve pieces only. The system fonts differ: on
- * the watch the solid symbols are mere lines, so black pieces looked white (03.12.2026).
- */
-val ChessPieces = FontFamily(Font(R.font.chess_pieces))
-
-private fun PieceKind.offset() = when (this) {
-    PieceKind.KING -> 0
-    PieceKind.QUEEN -> 1
-    PieceKind.ROOK -> 2
-    PieceKind.BISHOP -> 3
-    PieceKind.KNIGHT -> 4
-    PieceKind.PAWN -> 5
-}
-
-/** The solid symbol of the kind, e.g. ♞ (the "black" one of Unicode), for any colour; set in [ChessPieces]. */
-fun PieceKind.solid(): String = (0x265A + offset()).toChar().toString()
-
-/**
- * A piece as a chess symbol: the solid shape filled white or black, with a contour in the other
- * tone around it, so both stand out on light and dark squares and on the black of the watch.
+ * A piece as a drawing: the twelve pieces of the earlier app, by Cburnett (BSD licence, see
+ * LICENSE-chess-pieces.txt in this module). Black pieces get a light halo, else they vanish on the
+ * black of the watch (user 03.12.2026: variant C of the matrices 2026-12-03_*-figurensatz-varianten.png
+ * in the documentation repository; rejected: A, the chess symbols of a font, black ones grey;
+ * B, the drawings without halo).
  */
 @Composable
 fun PieceGlyph(piece: Piece, size: TextUnit, modifier: Modifier = Modifier) {
-    val white = piece.color == PieceColor.WHITE
-    // Black ones dark grey, not black: on the black of the watch they would look hollow.
-    val fill = if (white) Color.White else Color(0xFF3C3C3C)
-    val line = if (white) Color.Black else Color(0xFFE6E6E6)
-    val contour = with(LocalDensity.current) { (size.toPx() / 12f).coerceAtLeast(2f) }
-    val style = TextStyle(fontFamily = ChessPieces, fontSize = size, lineHeight = size)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        BasicText(piece.kind.solid(), style = style.copy(color = line, drawStyle = Stroke(contour, join = StrokeJoin.Round)))
-        BasicText(piece.kind.solid(), style = style.copy(color = fill))
+    val painter = painterResource(piece.drawable())
+    // The drawings leave a margin in their 45 × 45 box: a quarter larger, as tall as a symbol of the font.
+    val side = with(LocalDensity.current) { size.toDp() } * 1.25f
+    Box(modifier.size(side), contentAlignment = Alignment.Center) {
+        if (piece.color == PieceColor.BLACK) {
+            // The shape eight times, light and a little shifted, behind the piece.
+            val halo = side / 18
+            val tint = ColorFilter.tint(Color(0xFFE6E6E6))
+            for (i in 0 until 8) {
+                val angle = i * PI / 4
+                Image(
+                    painter, null,
+                    Modifier.fillMaxSize().offset(halo * cos(angle).toFloat(), halo * sin(angle).toFloat()),
+                    colorFilter = tint,
+                )
+            }
+        }
+        Image(painter, null, Modifier.fillMaxSize())
     }
+}
+
+internal fun Piece.drawable(): Int = if (color == PieceColor.WHITE) when (kind) {
+    PieceKind.KING -> R.drawable.piece_white_king
+    PieceKind.QUEEN -> R.drawable.piece_white_queen
+    PieceKind.ROOK -> R.drawable.piece_white_rook
+    PieceKind.BISHOP -> R.drawable.piece_white_bishop
+    PieceKind.KNIGHT -> R.drawable.piece_white_knight
+    PieceKind.PAWN -> R.drawable.piece_white_pawn
+} else when (kind) {
+    PieceKind.KING -> R.drawable.piece_black_king
+    PieceKind.QUEEN -> R.drawable.piece_black_queen
+    PieceKind.ROOK -> R.drawable.piece_black_rook
+    PieceKind.BISHOP -> R.drawable.piece_black_bishop
+    PieceKind.KNIGHT -> R.drawable.piece_black_knight
+    PieceKind.PAWN -> R.drawable.piece_black_pawn
 }

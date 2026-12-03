@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Design comparisons and screenshots (debug builds): --es demo ask|wrong|ready|paused|end|best|over|
         // knight|knight-wrong|knight-ready|paused-quiz|paused-knight|
-        // memory|memory-ask|memory-wrong|memory-ready|paused-memory shows a screen with made-up content,
+        // memory|memory-5|memory-ask|memory-wrong|memory-ready|paused-memory shows a screen with made-up content,
         // without sound; also while the phone is locked.
         val demo = intent.getStringExtra("demo")
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -261,6 +261,7 @@ private fun DemoScreen(demo: String) {
         "ready" -> StartScreen(StartPage(listOf(colour, knight, memoryEntry)))
         "memory-ready" -> StartScreen(StartPage(listOf(memoryEntry, colour, knight)))
         "memory" -> MemoryScreen(MemoryDemo.showing(3, stringResource(R.string.memory_memorize, 3, 4)))
+        "memory-5" -> MemoryScreen(MemoryDemo.showing(5, stringResource(R.string.memory_memorize, 5, 5)))
         "memory-ask" -> MemoryScreen(MemoryDemo.asking(stringResource(R.string.listening)))
         "memory-wrong" -> MemoryScreen(
             MemoryDemo.asking(stringResource(R.string.memory_wrong, "d8")).copy(
