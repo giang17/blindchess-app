@@ -29,6 +29,13 @@ Needs JDK 25 (e.g. the one bundled with Android Studio) and the Android SDK (`lo
 ./gradlew :core:test assembleDebug
 ```
 
+Release builds (`assembleRelease`) are shrunk with R8 and signed with one key for both apps. The
+key stays outside the repository; its path and passwords come from the environment
+(`BLINDCHESS_KEYSTORE`, `BLINDCHESS_KEYSTORE_PASSWORD`, `BLINDCHESS_KEY_ALIAS`,
+`BLINDCHESS_KEY_PASSWORD`) or from `local.properties` (`blindchess.keystore`, …; see
+`build.gradle.kts`). Without a key the release APKs stay unsigned. The demo screens and the
+measuring tool are only in debug builds.
+
 ## Font
 
 The font Antonio is licensed under the SIL Open Font License 1.1 (`shared/OFL-Antonio.txt`).
