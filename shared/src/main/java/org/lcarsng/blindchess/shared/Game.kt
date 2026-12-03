@@ -28,6 +28,10 @@ import org.lcarsng.blindchess.core.speech.Listener
 import org.lcarsng.blindchess.core.speech.ListenerByLanguage
 import org.lcarsng.blindchess.core.speech.NoListener
 import org.lcarsng.blindchess.core.speech.Speaker
+import org.lcarsng.blindchess.core.speech.Heard
+import org.lcarsng.blindchess.core.speech.SilentSpeaker
+import org.lcarsng.blindchess.core.speech.Vocabulary
+import kotlin.time.Duration
 import org.lcarsng.blindchess.voice.AndroidListener
 import org.lcarsng.blindchess.voice.AudioFocus
 import org.lcarsng.blindchess.voice.ElapsedRealtimeClock
@@ -155,6 +159,29 @@ class Game(
     private fun speaker(language: Language) =
         speakers.getOrPut(language) { TtsSpeaker(context, language, trace = trace) }
 
+    /**
+     * A game by voice, or by buttons only: then no voice and no microphone, each text stays on
+     * screen for as long as reading it takes, and music goes on (user 03.12.2026, phone and watch).
+     * Set by each [play], so a paused game goes on in the mode chosen since.
+     */
+    private var byVoice = true
+    private val silent = SilentSpeaker()
+
+    /** What a session speaks with: the voice of [language], or [silent]. */
+    private fun sessionSpeaker(language: Language) = object : Speaker {
+        override suspend fun speak(text: String) = if (byVoice) speaker(language).speak(text) else silent.speak(text)
+    }
+
+    /** What a session listens with: the recognizers, or nothing ([NoListener]). */
+    private val sessionListener = object : Listener {
+        override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard =
+            (if (byVoice) listener else NoListener).listen(vocabulary, timeout)
+
+        override suspend fun prepare(language: Language) {
+            if (byVoice) listener.prepare(language)
+        }
+    }
+
     /** Loads the voice and the recognizer, so the first question is not late. Not during a game. */
     fun warmUp(language: Language) {
         if (job != null) return
@@ -180,7 +207,7 @@ class Game(
 
     /**
      * Starts a new game of [kind], or resumes the one that was paused. [listen] false: buttons
-     * (and taps) only. Nothing happens while a quiz is playing.
+     * (and taps) only, without a voice, the texts only on screen. Nothing happens while a quiz is playing.
      */
     fun play(kind: QuizKind, language: Language, listen: Boolean) {
         if (job != null) return
@@ -189,8 +216,9 @@ class Game(
 
     private fun <S : Any, R : Any> start(slot: QuizSlot<S, R>, language: Language, listen: Boolean) {
         problem.value = null
+        byVoice = listen
         val current = slot.session.value?.takeUnless(slot.isFinished)
-            ?: slot.create(speaker(language), if (listen) listener else NoListener, highscores.of(slot.kind), language).also {
+            ?: slot.create(sessionSpeaker(language), sessionListener, highscores.of(slot.kind), language).also {
                 slot.mutableSession.value = it
                 slot.mutableResult.value = null
             }
@@ -198,11 +226,15 @@ class Game(
         // Lazy, so `job` is set before the coroutine can end.
         val started = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                // Music pauses for the game and comes back when it ends or is paused.
-                slot.mutableResult.value = focus.hold {
-                    // No question before the recognizer is ready: on the watch an answer given
-                    // while the Vosk model was still loading (7 s) was lost (02.12.2026).
-                    if (listen) listener.prepare(language)
+                // By voice, music pauses for the game and comes back when it ends or is paused.
+                slot.mutableResult.value = if (listen) {
+                    focus.hold {
+                        // No question before the recognizer is ready: on the watch an answer given
+                        // while the Vosk model was still loading (7 s) was lost (02.12.2026).
+                        listener.prepare(language)
+                        slot.run(current)
+                    }
+                } else {
                     slot.run(current)
                 }
             } catch (e: VoiceException) {

@@ -1,7 +1,10 @@
 package org.lcarsng.blindchess.core.speech
 
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Speech output. Implemented on Android with TextToSpeech (module `voice`). */
 interface Speaker {
@@ -65,6 +68,25 @@ class ListenerByLanguage(
         of(vocabulary.language).listen(vocabulary, timeout)
 
     override suspend fun prepare(language: Language) = of(language).prepare(language)
+}
+
+/**
+ * Says nothing and takes as long as reading [text] takes: for a game by buttons only (user
+ * 03.12.2026), where the screen shows the text instead (the caption of the session). The game keeps
+ * its pace without a voice: the feedback and the round stay readable before the next question,
+ * like a text that is spoken; the time is the length of the text, not a guess about the device.
+ *
+ * @param perCharacter reading time per character; the voice needs about 75 ms (a question of 29
+ *   characters took 2.1 s, docs/messungen in the documentation repository), reading is faster
+ * @param least the shortest time, so "Richtig." does not flash by
+ */
+class SilentSpeaker(
+    private val perCharacter: Duration = 60.milliseconds,
+    private val least: Duration = 1.seconds,
+) : Speaker {
+    fun readingTime(text: String): Duration = (perCharacter * text.length).coerceAtLeast(least)
+
+    override suspend fun speak(text: String) = delay(readingTime(text))
 }
 
 /** Hears nothing and never returns: for a game answered by buttons only. */

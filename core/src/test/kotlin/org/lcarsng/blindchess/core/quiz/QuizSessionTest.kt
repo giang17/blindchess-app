@@ -17,6 +17,7 @@ import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.core.speech.NoListener
+import org.lcarsng.blindchess.core.speech.SilentSpeaker
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -361,6 +362,43 @@ class QuizSessionTest {
         assertEquals(9, state.correct)
         assertEquals(1.seconds, state.averageAnswerTime)
         assertEquals(120, state.score)
+    }
+
+    @Test
+    fun theSilentSpeakerTakesAsLongAsReading() {
+        val silent = SilentSpeaker()
+        assertEquals(1.seconds, silent.readingTime("Richtig."))
+        assertEquals(3.seconds, silent.readingTime("Falsch, e4 ist weiß. Runde 2 geschafft, 20 Punkte."))
+    }
+
+    @Test
+    fun withoutAVoiceTheFeedbackStaysForItsReadingTime() = runTest {
+        val quiz = PositionQuiz.start(QuizRules(), Random(15))
+        val silent = SilentSpeaker()
+        val session = QuizSession(quiz, silent, NoListener, virtualClock(), FakeHighscoreStore())
+        val first = quiz.squares[0]
+        val question = de.question(first)
+        val wrong = "Falsch, $first ist ${word(first)}."
+
+        val job = launch { session.run() }
+        runCurrent()
+        assertEquals(question, session.caption.value)
+        // the question is "spoken" for its reading time, then the session waits for a button
+        advanceTimeBy(silent.readingTime(question).inWholeMilliseconds + 500)
+        runCurrent()
+        assertTrue(session.stage.value is Stage.Listening)
+        session.press(if (first.color == SquareColor.WHITE) Command.BLACK else Command.WHITE)
+        runCurrent()
+        assertEquals(Stage.Feedback, session.stage.value)
+        assertEquals(wrong, session.caption.value)
+        // still there just before its reading time is up, the next question right after
+        advanceTimeBy(silent.readingTime(wrong).inWholeMilliseconds - 100)
+        runCurrent()
+        assertEquals(wrong, session.caption.value)
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(de.question(quiz.squares[1]), session.caption.value)
+        job.cancel()
     }
 
     // --- Stage -----------------------------------------------------------------------------
