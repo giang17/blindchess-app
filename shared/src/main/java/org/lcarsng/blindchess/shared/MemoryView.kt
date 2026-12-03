@@ -102,7 +102,7 @@ class MemoryActions(
 
 /** The memory screen for the state of the session. */
 @Composable
-fun memoryView(quiz: MemoryQuiz, stage: Stage, listening: Boolean, caption: String? = null): MemoryView {
+fun memoryView(quiz: MemoryQuiz, stage: Stage, caption: String? = null): MemoryView {
     val verdict = quiz.lastVerdict
     var pieces = emptyList<PlacedPiece>()
     var latest: PlacedPiece? = null
@@ -121,7 +121,7 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, listening: Boolean, caption: Stri
         }
         is Stage.Listening -> {
             phase = Phase.LISTENING
-            timeLeft = listenLeft(stage, listening)
+            timeLeft = listenLeft(stage)
         }
         Stage.Feedback, Stage.Closing -> if (verdict != null) {
             phase = if (stage == Stage.Closing) Phase.FINISHED else Phase.FEEDBACK

@@ -93,3 +93,15 @@ class SilentSpeaker(
 object NoListener : Listener {
     override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard = awaitCancellation()
 }
+
+/**
+ * Hears nothing and reports silence once [timeout] is up: for a game by buttons only, with the
+ * same time to answer as by voice (user 03.12.2026). The ring runs down, "time's up" uses a try,
+ * and a game without answers ends instead of waiting forever (user 01.12.2026).
+ */
+object TimedNoListener : Listener {
+    override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard {
+        delay(timeout)
+        return Heard.Silence
+    }
+}

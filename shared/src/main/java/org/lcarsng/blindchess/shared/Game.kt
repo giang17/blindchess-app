@@ -26,7 +26,7 @@ import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.core.speech.Listener
 import org.lcarsng.blindchess.core.speech.ListenerByLanguage
-import org.lcarsng.blindchess.core.speech.NoListener
+import org.lcarsng.blindchess.core.speech.TimedNoListener
 import org.lcarsng.blindchess.core.speech.Speaker
 import org.lcarsng.blindchess.core.speech.Heard
 import org.lcarsng.blindchess.core.speech.SilentSpeaker
@@ -161,7 +161,8 @@ class Game(
 
     /**
      * A game by voice, or by buttons only: then no voice and no microphone, each text stays on
-     * screen for as long as reading it takes, and music goes on (user 03.12.2026, phone and watch).
+     * screen for as long as reading it takes, the time to answer runs as by voice, and music goes on
+ * (user 03.12.2026, phone and watch).
      * Set by each [play], so a paused game goes on in the mode chosen since.
      */
     private var byVoice = true
@@ -172,10 +173,10 @@ class Game(
         override suspend fun speak(text: String) = if (byVoice) speaker(language).speak(text) else silent.speak(text)
     }
 
-    /** What a session listens with: the recognizers, or nothing ([NoListener]). */
+    /** What a session listens with: the recognizers, or nothing until the time is up ([TimedNoListener]). */
     private val sessionListener = object : Listener {
         override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard =
-            (if (byVoice) listener else NoListener).listen(vocabulary, timeout)
+            (if (byVoice) listener else TimedNoListener).listen(vocabulary, timeout)
 
         override suspend fun prepare(language: Language) {
             if (byVoice) listener.prepare(language)

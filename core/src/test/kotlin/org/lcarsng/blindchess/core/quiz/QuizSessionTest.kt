@@ -18,6 +18,7 @@ import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.core.speech.NoListener
 import org.lcarsng.blindchess.core.speech.SilentSpeaker
+import org.lcarsng.blindchess.core.speech.TimedNoListener
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -335,6 +336,37 @@ class QuizSessionTest {
         assertEquals(1, state.correct)
         assertEquals(second, state.currentSquare)
         assertEquals(de.question(second), s.speaker.spoken.last())
+        job.cancel()
+    }
+
+    @Test
+    fun byButtonsOnlyAGameWithoutAnswersEndsByTheTimeLimit() = runTest {
+        val quiz = PositionQuiz.start(QuizRules(), Random(15))
+        val session = QuizSession(quiz, SilentSpeaker(), TimedNoListener, virtualClock(), FakeHighscoreStore())
+
+        val result = session.run()
+
+        assertTrue(result.quiz.isFinished)
+        assertEquals(0, result.quiz.correct)
+    }
+
+    @Test
+    fun byButtonsOnlyRepeatStartsTheTimeAgain() = runTest {
+        val quiz = PositionQuiz.start(QuizRules(), Random(15))
+        val silent = SilentSpeaker()
+        val session = QuizSession(quiz, silent, TimedNoListener, virtualClock(), FakeHighscoreStore())
+        val asked = silent.readingTime(de.question(quiz.squares[0])).inWholeMilliseconds
+
+        val job = launch { session.run() }
+        advanceTimeBy(asked + 5_000)
+        runCurrent()
+        assertEquals(Stage.Listening(quiz.squares[0], asked, 8.seconds), session.stage.value)
+        session.press(Command.REPEAT)
+        advanceTimeBy(asked + 1_000)
+        runCurrent()
+        // asked again: listening anew, 8 s from the end of the repeated question, no try used
+        assertEquals(Stage.Listening(quiz.squares[0], 2 * asked + 5_000, 8.seconds), session.stage.value)
+        assertEquals(quiz, session.state.value)
         job.cancel()
     }
 

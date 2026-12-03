@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
                 val stage by position.stage.collectAsState()
                 val caption by position.caption.collectAsState()
                 QuizScreen(
-                    quizView(quiz, stage, chosen.listen, caption),
+                    quizView(quiz, stage, caption),
                     QuizActions(
                         white = { game.press(Command.WHITE) },
                         black = { game.press(Command.BLACK) },
@@ -175,7 +175,7 @@ class MainActivity : ComponentActivity() {
                 val stage by knight.stage.collectAsState()
                 val caption by knight.caption.collectAsState()
                 KnightScreen(
-                    knightView(quiz, stage, chosen.listen, caption),
+                    knightView(quiz, stage, caption),
                     KnightActions(
                         tap = game::tap,
                         repeat = { game.press(Command.REPEAT) },
@@ -190,7 +190,7 @@ class MainActivity : ComponentActivity() {
                 val stage by memory.stage.collectAsState()
                 val caption by memory.caption.collectAsState()
                 MemoryScreen(
-                    memoryView(quiz, stage, chosen.listen, caption),
+                    memoryView(quiz, stage, caption),
                     MemoryActions(
                         tap = game::tap,
                         repeat = { game.press(Command.REPEAT) },

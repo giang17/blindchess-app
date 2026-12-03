@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
                 val stage by position.stage.collectAsState()
                 val caption by position.caption.collectAsState()
                 WatchQuiz(
-                    quizView(quiz, stage, chosen.listen, caption),
+                    quizView(quiz, stage, caption),
                     QuizActions(white = { game.press(Command.WHITE) }, black = { game.press(Command.BLACK) }, pause = game::pause),
                     paused(quiz.points),
                 )
@@ -223,7 +223,7 @@ class MainActivity : ComponentActivity() {
                 val stage by knight.stage.collectAsState()
                 val caption by knight.caption.collectAsState()
                 WatchKnight(
-                    knightView(quiz, stage, chosen.listen, caption),
+                    knightView(quiz, stage, caption),
                     KnightActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
                     paused(quiz.points),
                     byTaps = !chosen.listen,
@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity() {
                 val stage by memory.stage.collectAsState()
                 val caption by memory.caption.collectAsState()
                 WatchMemory(
-                    memoryView(quiz, stage, chosen.listen, caption),
+                    memoryView(quiz, stage, caption),
                     MemoryActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
                     paused(quiz.points),
                     byTaps = !chosen.listen,

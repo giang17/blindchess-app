@@ -121,7 +121,7 @@ fun lastGame(quiz: PositionQuiz?, result: SessionResult?): String? = when {
 
 /** The quiz screen for the state of the session. */
 @Composable
-fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean, caption: String? = null): QuizView {
+fun quizView(quiz: PositionQuiz, stage: Stage, caption: String? = null): QuizView {
     val verdict = quiz.lastVerdict
     // During the feedback the square that was answered stays on screen, not the next one.
     val square = when (stage) {
@@ -155,15 +155,15 @@ fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean, caption: Stri
         maxMistakes = quiz.rules.maxMistakes,
         phase = phase,
         tone = tone,
-        listenLeft = listenLeft(stage, listening),
+        listenLeft = listenLeft(stage),
         caption = caption,
     )
 }
 
 /** Share of the listening time that is left; runs down frame by frame while listening. */
 @Composable
-internal fun listenLeft(stage: Stage, listening: Boolean): Float {
-    if (stage !is Stage.Listening || !listening) return 1f
+internal fun listenLeft(stage: Stage): Float {
+    if (stage !is Stage.Listening) return 1f
     var now by remember(stage) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(stage) {
         while (true) withFrameMillis { now = SystemClock.elapsedRealtime() }

@@ -46,7 +46,7 @@ class KnightActions(
 
 /** The knight screen for the state of the session. */
 @Composable
-fun knightView(quiz: KnightQuiz, stage: Stage, listening: Boolean, caption: String? = null): KnightView {
+fun knightView(quiz: KnightQuiz, stage: Stage, caption: String? = null): KnightView {
     val verdict = quiz.lastVerdict
     // During the feedback to the last answer of a position, that position stays on screen.
     val showVerdict = verdict != null && (stage == Stage.Feedback || stage == Stage.Closing) && verdict.positionDone
@@ -88,7 +88,7 @@ fun knightView(quiz: KnightQuiz, stage: Stage, listening: Boolean, caption: Stri
         targets = targets,
         phase = phase,
         tone = tone,
-        listenLeft = listenLeft(stage, listening),
+        listenLeft = listenLeft(stage),
         caption = caption,
     )
 }
