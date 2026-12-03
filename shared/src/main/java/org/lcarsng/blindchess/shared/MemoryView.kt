@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.TextUnit
 import org.lcarsng.blindchess.core.Piece
@@ -27,7 +26,6 @@ import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.quiz.MemoryQuiz
 import org.lcarsng.blindchess.core.quiz.MemoryResult
 import org.lcarsng.blindchess.core.quiz.Outcome
-import org.lcarsng.blindchess.core.quiz.SkipReason
 import org.lcarsng.blindchess.core.quiz.Stage
 
 /**
@@ -57,7 +55,6 @@ data class MemoryView(
     val answer: Square? = null,
     val wrong: Square? = null,
     val phase: Phase,
-    val message: String,
     val tone: Tone = Tone.NEUTRAL,
     val timeLeft: Float = 1f,
     val caption: String? = null,
@@ -75,19 +72,19 @@ object MemoryDemo {
     )
 
     /** [count] pieces shown, the last one just announced, its pause half over. */
-    fun showing(count: Int, message: String) = MemoryView(
+    fun showing(count: Int) = MemoryView(
         round = 3, rounds = 6, points = 50, mistakes = 1, maxMistakes = 3,
         pieces = pieces.take(count), latest = pieces[count - 1], asked = null,
-        phase = Phase.SPEAKING, message = message, timeLeft = 0.5f,
+        phase = Phase.SPEAKING, timeLeft = 0.5f,
     )
 
     /** The pieces gone, [asked] (the black queen) asked, listening. */
-    fun asking(message: String, asked: Piece = pieces[1].piece) = showing(3, message).copy(
+    fun asking(asked: Piece = pieces[1].piece) = showing(3).copy(
         pieces = emptyList(), latest = null, asked = asked, phase = Phase.LISTENING, timeLeft = 0.62f,
     )
 
     /** All six black pieces on the board, to compare their halo. */
-    fun blackPieces(message: String) = showing(1, message).copy(
+    fun blackPieces() = showing(1).copy(
         pieces = PieceKind.entries.mapIndexed { i, kind ->
             PlacedPiece(Piece(PieceColor.BLACK, kind), Square(1 + i, if (i % 2 == 0) 2 else 5))
         },
@@ -112,7 +109,6 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, listening: Boolean, caption: Stri
     var asked: Piece? = quiz.currentQuestion?.piece
     var answer: Square? = null
     var wrong: Square? = null
-    var message = stringResource(R.string.asking)
     var tone = Tone.NEUTRAL
     var phase = Phase.SPEAKING
     var timeLeft = 1f
@@ -121,42 +117,26 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, listening: Boolean, caption: Stri
             pieces = quiz.placed.take(stage.visible)
             latest = pieces.lastOrNull()
             asked = null
-            message = if (stage.visible == 0) {
-                pluralStringResource(R.plurals.memory_pieces, quiz.pieces, quiz.pieces)
-            } else {
-                stringResource(R.string.memory_memorize, stage.visible, quiz.pieces)
-            }
             stage.pauseSinceMillis?.let { timeLeft = timeLeft(it, stage.pause.inWholeMilliseconds) }
         }
         is Stage.Listening -> {
             phase = Phase.LISTENING
-            message = stringResource(if (listening) R.string.listening else R.string.answer_now)
             timeLeft = listenLeft(stage, listening)
         }
         Stage.Feedback, Stage.Closing -> if (verdict != null) {
             phase = if (stage == Stage.Closing) Phase.FINISHED else Phase.FEEDBACK
             asked = verdict.asked.piece
-            val at = verdict.asked.square.toString()
             if (verdict.outcome.isFinal) {
                 pieces = listOf(verdict.asked)
                 answer = verdict.asked.square
             }
             when (verdict.outcome) {
-                Outcome.CORRECT -> {
-                    message = stringResource(R.string.memory_correct, at)
-                    tone = Tone.GOOD
-                }
+                Outcome.CORRECT -> tone = Tone.GOOD
                 Outcome.WRONG -> {
-                    message = stringResource(R.string.memory_wrong, at)
                     wrong = verdict.said
                     tone = Tone.BAD
                 }
-                Outcome.NOT_UNDERSTOOD -> message = stringResource(R.string.not_understood)
-                Outcome.NO_ANSWER -> message = pluralStringResource(R.plurals.time_up_left, verdict.attemptsLeft, verdict.attemptsLeft)
-                Outcome.LISTEN_FAILED -> message = stringResource(R.string.listen_failed)
-                Outcome.SKIPPED -> message = stringResource(
-                    if (verdict.skipReason == SkipReason.NO_ANSWER) R.string.memory_time_up else R.string.memory_skipped, at,
-                )
+                else -> Unit
             }
         }
         else -> Unit
@@ -173,7 +153,6 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, listening: Boolean, caption: Stri
         answer = answer,
         wrong = wrong,
         phase = phase,
-        message = message,
         tone = tone,
         timeLeft = timeLeft,
         caption = caption,

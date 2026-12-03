@@ -1,7 +1,6 @@
 package org.lcarsng.blindchess.shared
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.quiz.KnightOutcome
@@ -32,7 +31,6 @@ data class KnightView(
     val wrong: List<String>,
     val targets: Int,
     val phase: Phase,
-    val message: String,
     val tone: Tone = Tone.NEUTRAL,
     val listenLeft: Float = 1f,
     val caption: String? = null,
@@ -62,40 +60,18 @@ fun knightView(quiz: KnightQuiz, stage: Stage, listening: Boolean, caption: Stri
     val wrong = if (showVerdict) verdict!!.wrong else quiz.wrong
     val targets = if (showVerdict) verdict!!.targets.size else quiz.targets.size
 
-    var message = stringResource(R.string.asking)
     var tone = Tone.NEUTRAL
     var phase = Phase.SPEAKING
     when (stage) {
-        is Stage.Listening -> {
-            phase = Phase.LISTENING
-            message = stringResource(if (listening) R.string.listening else R.string.answer_now)
-        }
+        is Stage.Listening -> phase = Phase.LISTENING
         Stage.Feedback, Stage.Closing -> if (verdict != null) {
             phase = if (stage == Stage.Closing) Phase.FINISHED else Phase.FEEDBACK
-            when (verdict.outcome) {
-                KnightOutcome.ANSWERED -> {
-                    val wrongNow = verdict.named(SquareOutcome.WRONG)
-                    val foundNow = verdict.named(SquareOutcome.FOUND)
-                    when {
-                        wrongNow.isNotEmpty() -> {
-                            message = stringResource(R.string.knight_wrong, wrongNow.joinToString(" "))
-                            tone = Tone.BAD
-                        }
-                        verdict.allFound && foundNow.isNotEmpty() -> {
-                            message = stringResource(R.string.knight_all_found, verdict.targets.size)
-                            tone = Tone.GOOD
-                        }
-                        foundNow.isNotEmpty() -> {
-                            message = stringResource(R.string.knight_found_of, verdict.found.size, verdict.targets.size)
-                            tone = Tone.GOOD
-                        }
-                        else -> message = stringResource(R.string.knight_already, verdict.named(SquareOutcome.ALREADY_FOUND).joinToString(" "))
-                    }
+            if (verdict.outcome == KnightOutcome.ANSWERED) {
+                tone = when {
+                    verdict.named(SquareOutcome.WRONG).isNotEmpty() -> Tone.BAD
+                    verdict.named(SquareOutcome.FOUND).isNotEmpty() -> Tone.GOOD
+                    else -> Tone.NEUTRAL
                 }
-                KnightOutcome.NOT_UNDERSTOOD -> message = stringResource(R.string.not_understood)
-                KnightOutcome.NO_ANSWER -> message = pluralStringResource(R.plurals.time_up_left, verdict.attemptsLeft, verdict.attemptsLeft)
-                KnightOutcome.LISTEN_FAILED -> message = stringResource(R.string.listen_failed)
-                KnightOutcome.SKIPPED -> message = stringResource(R.string.knight_missed, verdict.missed.joinToString(" "))
             }
         }
         else -> Unit
@@ -111,7 +87,6 @@ fun knightView(quiz: KnightQuiz, stage: Stage, listening: Boolean, caption: Stri
         wrong = wrong.sortedBy { it.toString() }.map { it.toString() },
         targets = targets,
         phase = phase,
-        message = message,
         tone = tone,
         listenLeft = listenLeft(stage, listening),
         caption = caption,

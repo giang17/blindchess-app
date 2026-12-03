@@ -249,51 +249,50 @@ private fun DemoScreen(demo: String) {
     val said = DemoCaptions()
     val square = QuizView(
         square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
-        phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,
+        phase = Phase.LISTENING, listenLeft = 0.62f,
         caption = said.ask,
     )
     val knightView = KnightView(
         knight = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
         found = listOf("c3", "d6", "f2"), wrong = emptyList(), targets = 8,
-        phase = Phase.LISTENING, message = stringResource(R.string.knight_found_of, 3, 8), tone = Tone.GOOD, listenLeft = 0.62f,
+        phase = Phase.LISTENING, tone = Tone.GOOD, listenLeft = 0.62f,
         caption = said.knight,
     )
     when (demo) {
         "wrong" -> QuizScreen(
             square.copy(
                 points = 20, mistakes = 2, phase = Phase.FEEDBACK, tone = Tone.BAD, listenLeft = 1f,
-                message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
                 caption = said.wrong,
             ),
         )
         "ready" -> StartScreen(StartPage(listOf(colour, knight, memoryEntry)))
         "memory-ready" -> StartScreen(StartPage(listOf(memoryEntry, colour, knight)))
         "memory" -> MemoryScreen(
-            MemoryDemo.showing(3, stringResource(R.string.memory_memorize, 3, 4)).copy(caption = said.memoryShown(3)),
+            MemoryDemo.showing(3).copy(caption = said.memoryShown(3)),
         )
-        "memory-5" -> MemoryScreen(MemoryDemo.showing(5, stringResource(R.string.memory_memorize, 5, 5)))
+        "memory-5" -> MemoryScreen(MemoryDemo.showing(5).copy(caption = said.memoryShown(5)))
         "memory-ask" -> MemoryScreen(
-            MemoryDemo.asking(stringResource(R.string.listening)).copy(caption = said.memoryAsk),
+            MemoryDemo.asking().copy(caption = said.memoryAsk),
         )
         "memory-wrong" -> MemoryScreen(
-            MemoryDemo.asking(stringResource(R.string.memory_wrong, "d8")).copy(
+            MemoryDemo.asking().copy(
                 pieces = listOf(MemoryDemo.pieces[1]), answer = MemoryDemo.pieces[1].square, wrong = Square.parse("d7"),
                 phase = Phase.FEEDBACK, tone = Tone.BAD, timeLeft = 1f, mistakes = 2, points = 20,
                 caption = said.memoryWrong,
             ),
         )
-        "paused-memory" -> MemoryScreen(MemoryDemo.asking("").copy(phase = Phase.SPEAKING, timeLeft = 1f), paused = Paused(25))
+        "paused-memory" -> MemoryScreen(MemoryDemo.asking().copy(phase = Phase.SPEAKING, timeLeft = 1f), paused = Paused(25))
         "paused" -> StartScreen(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight, memoryEntry)))
         "knight-ready" -> StartScreen(StartPage(listOf(knight, colour, memoryEntry)))
         "knight" -> KnightScreen(knightView)
-        "paused-quiz" -> QuizScreen(square.copy(phase = Phase.SPEAKING, message = "", listenLeft = 1f), paused = Paused(25))
+        "paused-quiz" -> QuizScreen(square.copy(phase = Phase.SPEAKING, listenLeft = 1f), paused = Paused(25))
         "paused-knight" -> KnightScreen(
-            knightView.copy(phase = Phase.SPEAKING, message = "", tone = Tone.NEUTRAL, listenLeft = 1f),
+            knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL, listenLeft = 1f),
             paused = Paused(45),
         )
         "knight-wrong" -> KnightScreen(
             knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
-                message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f,
+                listenLeft = 1f,
                 caption = said.knightWrong),
         )
         else -> QuizScreen(square)

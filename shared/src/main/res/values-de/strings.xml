@@ -10,23 +10,8 @@
     <string name="quiz_knight">Springer</string>
     <string name="quiz_memory">Figuren</string>
     <!-- Merkquiz: die Runde wird angesagt, dann jede Figur gezeigt; das Feld der gefragten Figur. -->
-    <plurals name="memory_pieces">
-        <item quantity="one">Merk dir %d Figur</item>
-        <item quantity="other">Merk dir %d Figuren</item>
-    </plurals>
-    <string name="memory_memorize">Merken · %1$d von %2$d</string>
-    <string name="memory_where">Wo?</string>
-    <string name="memory_correct">Richtig · %1$s</string>
-    <string name="memory_wrong">Falsch · stand auf %1$s</string>
-    <string name="memory_skipped">Übersprungen · stand auf %1$s</string>
-    <string name="memory_time_up">Zeit um · stand auf %1$s</string>
     <string name="choose_quiz">Quiz</string>
     <string name="not_played">Noch nicht gespielt</string>
-    <string name="knight_found_of">Richtig · %1$d von %2$d</string>
-    <string name="knight_wrong">Falsch · %1$s</string>
-    <string name="knight_all_found">Alle %1$d gefunden</string>
-    <string name="knight_already">Schon gefunden · %1$s</string>
-    <string name="knight_missed">Verpasst · %1$s</string>
     <string name="skip_short">Weiter</string>
     <string name="round">Runde</string>
     <string name="points">Punkte</string>
@@ -35,36 +20,20 @@
     <string name="black">Schwarz</string>
     <string name="repeat">Wiederholen</string>
     <string name="skip">Überspringen</string>
-    <string name="listening">Ich höre …</string>
-    <string name="wrong_is">Falsch · %1$s ist %2$s</string>
     <string name="highscore">Highscore</string>
     <string name="setting_answers">Antworten</string>
     <string name="answers_voice">Sprache und Tasten</string>
     <string name="answers_buttons">Nur Tasten</string>
-    <string name="asking">…</string>
-    <string name="answer_now">Deine Antwort?</string>
-    <string name="correct">Richtig</string>
-    <string name="not_understood">Nicht verstanden</string>
     <!-- The time to listen is up; the tries left for this square or knight position. -->
-    <plurals name="time_up_left">
-        <item quantity="one">Zeit um · noch %d Versuch</item>
-        <item quantity="other">Zeit um · noch %d Versuche</item>
-    </plurals>
-    <string name="time_up_is">Zeit um · %1$s ist %2$s</string>
-    <string name="listen_failed">Zuhören ging nicht</string>
-    <string name="skipped_is">Übersprungen · %1$s ist %2$s</string>
     <string name="paused_at">Pause · %1$d Punkte</string>
     <string name="finished_with">Beendet · %1$d Punkte</string>
     <string name="finished_bonus">Beendet · %1$d Punkte, Bonus %2$d</string>
     <string name="game_over_with">Spiel vorbei · %1$d Punkte</string>
     <string name="new_highscore">Neuer Highscore</string>
-    <string name="ready">Bereit</string>
     <string name="settings">Einstellungen</string>
     <string name="round_short">R</string>
     <string name="points_short">P</string>
     <string name="mistakes_short">F</string>
-    <string name="answers_voice_short">Sprache</string>
-    <string name="answers_buttons_short">Tasten</string>
     <string name="new_game_short">Neu</string>
     <!-- End of a game. -->
     <string name="result_finished">Beendet</string>

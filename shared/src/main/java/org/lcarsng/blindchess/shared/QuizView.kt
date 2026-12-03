@@ -9,13 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.core.quiz.Outcome
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.SessionResult
-import org.lcarsng.blindchess.core.quiz.SkipReason
 import org.lcarsng.blindchess.core.quiz.Stage
 
 // What the screens of the quiz show, the same on the phone and on the watch; the layouts are in
@@ -43,7 +40,6 @@ data class QuizView(
     val mistakes: Int,
     val maxMistakes: Int,
     val phase: Phase,
-    val message: String,
     val tone: Tone = Tone.NEUTRAL,
     val listenLeft: Float = 1f,
     val caption: String? = null,
@@ -136,33 +132,16 @@ fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean, caption: Stri
     } ?: quiz.currentSquare ?: verdict?.square
     val index = quiz.squares.indexOf(square).coerceAtLeast(0)
 
-    var message = stringResource(R.string.asking)
     var tone = Tone.NEUTRAL
     var phase = Phase.SPEAKING
     when (stage) {
-        is Stage.Listening -> {
-            phase = Phase.LISTENING
-            message = stringResource(if (listening) R.string.listening else R.string.answer_now)
-        }
+        is Stage.Listening -> phase = Phase.LISTENING
         Stage.Feedback, Stage.Closing -> if (verdict != null) {
             phase = if (stage == Stage.Closing) Phase.FINISHED else Phase.FEEDBACK
-            val colour = stringResource(if (verdict.square.color == SquareColor.WHITE) R.string.white else R.string.black)
-            when (verdict.outcome) {
-                Outcome.CORRECT -> {
-                    message = stringResource(R.string.correct)
-                    tone = Tone.GOOD
-                }
-                Outcome.WRONG -> {
-                    message = stringResource(R.string.wrong_is, verdict.square.toString(), colour)
-                    tone = Tone.BAD
-                }
-                Outcome.NOT_UNDERSTOOD -> message = stringResource(R.string.not_understood)
-                Outcome.NO_ANSWER -> message = pluralStringResource(R.plurals.time_up_left, verdict.attemptsLeft, verdict.attemptsLeft)
-                Outcome.LISTEN_FAILED -> message = stringResource(R.string.listen_failed)
-                Outcome.SKIPPED -> message = stringResource(
-                    if (verdict.skipReason == SkipReason.NO_ANSWER) R.string.time_up_is else R.string.skipped_is,
-                    verdict.square.toString(), colour,
-                )
+            tone = when (verdict.outcome) {
+                Outcome.CORRECT -> Tone.GOOD
+                Outcome.WRONG -> Tone.BAD
+                else -> Tone.NEUTRAL
             }
         }
         else -> Unit
@@ -175,7 +154,6 @@ fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean, caption: Stri
         mistakes = quiz.mistakes,
         maxMistakes = quiz.rules.maxMistakes,
         phase = phase,
-        message = message,
         tone = tone,
         listenLeft = listenLeft(stage, listening),
         caption = caption,
