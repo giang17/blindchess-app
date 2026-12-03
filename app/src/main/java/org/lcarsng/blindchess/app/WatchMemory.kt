@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.MemoryActions
@@ -36,7 +37,6 @@ import org.lcarsng.blindchess.shared.PieceGlyph
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
-import org.lcarsng.blindchess.shared.toneColor
 
 // The memory quiz on the watch (phase 6). While a round is shown a small board with the pieces,
 // the newest one framed (user 03.12.2026: variant A of the matrix 2026-12-03_uhr-figuren-varianten.png
@@ -80,7 +80,7 @@ fun WatchMemory(view: MemoryView, actions: MemoryActions = MemoryActions(), paus
                     view.asked?.let { PieceGlyph(it, 40.sp) }
                     Label(view.answer?.toString() ?: "?", 56.sp, weight = FontWeight.SemiBold)
                 }
-                Label(view.message.uppercase(), 13.sp, toneColor(view.tone), modifier = Modifier.width(d * 0.76f))
+                CaptionLine(view.caption, view.tone, 13.sp, Modifier.width(d * 0.76f))
             }
             Row(Modifier.align(BiasAlignment(0f, 0.66f)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
@@ -115,5 +115,5 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.SmallBoar
             ) { PieceGlyph(placed.piece, 15.sp) }
         }
     }
-    Label(view.message.uppercase(), 13.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, 0.74f)))
+    CaptionLine(view.caption, view.tone, 13.sp, Modifier.align(BiasAlignment(0f, 0.74f)).width(d * 0.6f), lines = 1)
 }

@@ -91,6 +91,27 @@ class MemorySessionTest {
     }
 
     @Test
+    fun theCaptionShowsEachAnnouncementThroughItsPause() = runTest {
+        val s = Setup(this, oneRound)
+        s.listener.says("e4").says("d8")
+
+        // intro 0-2, knight 2-4, pause 4-6, queen 6-8, pause 8-11, question 11-13, listening from 13
+        val job = launch { s.session.run() }
+        val expected = listOf(1_000L, 3_000L, 5_000L, 7_000L, 10_900L, 12_000L, 14_000L)
+            .zip(listOf(0, 1, 1, 2, 2, 3, 3))
+        var now = 0L
+        for ((at, index) in expected) {
+            advanceTimeBy(at - now)
+            runCurrent()
+            now = at
+            assertEquals("at $at ms", s.speaker.started[index], s.session.caption.value)
+        }
+        assertEquals("Wo stand der weiße Springer?", s.speaker.started[3])
+        job.join()
+        assertEquals(null, s.session.caption.value)
+    }
+
+    @Test
     fun wrongAndSkippedPiecesAreNamed() = runTest {
         val s = Setup(this, oneRound)
         s.listener.says("e5").says("weiter")

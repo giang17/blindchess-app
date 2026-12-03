@@ -81,7 +81,7 @@ data class SessionResult(val quiz: PositionQuiz, val previousBest: Int, val newH
  */
 class QuizSession(
     initial: PositionQuiz,
-    private val speaker: Speaker,
+    speaker: Speaker,
     listener: Listener,
     clock: Clock,
     private val highscores: HighscoreStore,
@@ -100,8 +100,9 @@ class QuizSession(
 
     private val parser = AnswerParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
+    private val captioned = CaptionedSpeaker(speaker)
     private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
-    private val prompter = Prompter<Command>(speaker, listener, clock, listenTimeout, mutableStage)
+    private val prompter = Prompter<Command>(captioned, listener, clock, listenTimeout, mutableStage)
 
     /**
      * A button was pressed. It answers the question that is being asked right now; a press
@@ -117,6 +118,9 @@ class QuizSession(
     /** What the session is doing right now, for the user interface. */
     val stage: StateFlow<Stage> = mutableStage.asStateFlow()
 
+    /** The text being spoken, or spoken last while the player answers; null while not running. */
+    val caption: StateFlow<String?> = captioned.caption
+
     /** Plays until the game is over, then compares and saves the highscore. */
     suspend fun run(): SessionResult {
         try {
@@ -126,17 +130,18 @@ class QuizSession(
                 val next = quiz.evaluate(ask(square))
                 mutableState.value = next
                 mutableStage.value = Stage.Feedback
-                speaker.speak(phrases.feedback(next))
+                captioned.speak(phrases.feedback(next))
             }
             val quiz = mutableState.value
             val previousBest = highscores.best()
             val newHighscore = quiz.isNewHighscore(previousBest)
             if (newHighscore) highscores.save(quiz.score)
             mutableStage.value = Stage.Closing
-            speaker.speak(phrases.finished(quiz, newHighscore))
+            captioned.speak(phrases.finished(quiz, newHighscore))
             return SessionResult(quiz, previousBest, newHighscore)
         } finally {
             mutableStage.value = Stage.Idle
+            captioned.clear()
         }
     }
 

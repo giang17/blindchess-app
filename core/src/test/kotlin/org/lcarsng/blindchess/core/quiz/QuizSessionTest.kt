@@ -392,6 +392,47 @@ class QuizSessionTest {
     }
 
     @Test
+    fun theCaptionIsWhatIsSpokenAndStaysWhileListening() = runTest {
+        val rules = QuizRules(rounds = 1, squaresPerRound = 1)
+        val s = Setup(this, PositionQuiz.start(rules, Random(16)))
+        val square = s.quiz.squares[0]
+        s.listener.says(word(square))
+        assertEquals(null, s.session.caption.value)
+
+        // question 0-2 s, listening 2-5.5 s, feedback 5.5-7.5 s, result from 7.5 s
+        val job = launch { s.session.run() }
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(de.question(square), s.session.caption.value)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertTrue(s.session.stage.value is Stage.Listening)
+        assertEquals(de.question(square), s.session.caption.value)
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertEquals("Richtig.", s.session.caption.value)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(s.speaker.started.last(), s.session.caption.value)
+        assertTrue(s.session.caption.value!!.startsWith("Quiz beendet."))
+        job.join()
+        assertEquals(null, s.session.caption.value)
+    }
+
+    @Test
+    fun theCaptionIsGoneAfterACancel() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(17)))
+        s.listener.silent()
+        val job = launch { s.session.run() }
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertEquals(de.question(s.quiz.squares[0]), s.session.caption.value)
+        job.cancel()
+        runCurrent()
+        assertEquals(null, s.session.caption.value)
+    }
+
+    @Test
     fun theStageIsIdleAfterACancel() = runTest {
         val s = Setup(this, PositionQuiz.start(QuizRules(), Random(17)))
         s.listener.silent()

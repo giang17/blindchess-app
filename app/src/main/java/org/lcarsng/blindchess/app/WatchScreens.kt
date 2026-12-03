@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Pill
@@ -43,7 +44,6 @@ import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizView
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
-import org.lcarsng.blindchess.shared.toneColor
 
 // The screens of the watch app. Sizes follow the round screen.
 
@@ -87,11 +87,11 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: Watc
     } else {
         // A tap on the middle pauses the game.
         Column(
-            Modifier.align(BiasAlignment(0f, -0.12f)).clickable(interactionSource = null, indication = null, onClick = actions.pause),
+            Modifier.align(BiasAlignment(0f, -0.26f)).clickable(interactionSource = null, indication = null, onClick = actions.pause),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Label(view.square, 64.sp, weight = FontWeight.SemiBold)
-            Label(view.message.uppercase(), 13.sp, toneColor(view.tone))
+            Label(view.square, 60.sp, weight = FontWeight.SemiBold)
+            CaptionLine(view.caption, view.tone, 13.sp, Modifier.width(d * 0.76f))
         }
     }
     val bottom = Modifier.align(BiasAlignment(0f, 0.6f))
@@ -155,7 +155,7 @@ fun WatchKnight(view: KnightView, actions: KnightActions = KnightActions(), paus
                 BasicText("\u265E", style = TextStyle(fontSize = 40.sp, color = colors.accent, lineHeight = 40.sp))
                 Label(view.knight, 56.sp, weight = FontWeight.SemiBold)
             }
-            Label(view.message.uppercase(), 13.sp, toneColor(view.tone), modifier = Modifier.width(d * 0.76f))
+            CaptionLine(view.caption, view.tone, 13.sp, Modifier.width(d * 0.76f))
             Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
         }
     }

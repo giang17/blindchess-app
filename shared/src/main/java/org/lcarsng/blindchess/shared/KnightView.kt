@@ -18,6 +18,8 @@ import org.lcarsng.blindchess.core.quiz.Stage
  * @property wrong wrong squares named in this position
  * @property targets how many squares the knight reaches
  * @property listenLeft share of the listening time that is left, 1..0
+ * @property caption the text being spoken, or spoken last while the player answers; shown on the
+ *   phone (user 03.12.2026)
  */
 data class KnightView(
     val knight: String,
@@ -33,6 +35,7 @@ data class KnightView(
     val message: String,
     val tone: Tone = Tone.NEUTRAL,
     val listenLeft: Float = 1f,
+    val caption: String? = null,
 )
 
 /** What the board and buttons of the knight quiz do. */
@@ -45,7 +48,7 @@ class KnightActions(
 
 /** The knight screen for the state of the session. */
 @Composable
-fun knightView(quiz: KnightQuiz, stage: Stage, listening: Boolean): KnightView {
+fun knightView(quiz: KnightQuiz, stage: Stage, listening: Boolean, caption: String? = null): KnightView {
     val verdict = quiz.lastVerdict
     // During the feedback to the last answer of a position, that position stays on screen.
     val showVerdict = verdict != null && (stage == Stage.Feedback || stage == Stage.Closing) && verdict.positionDone
@@ -111,6 +114,7 @@ fun knightView(quiz: KnightQuiz, stage: Stage, listening: Boolean): KnightView {
         message = message,
         tone = tone,
         listenLeft = listenLeft(stage, listening),
+        caption = caption,
     )
 }
 

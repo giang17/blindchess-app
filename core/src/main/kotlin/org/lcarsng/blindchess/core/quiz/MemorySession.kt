@@ -37,7 +37,7 @@ data class MemoryResult(val quiz: MemoryQuiz, val previousBest: Int, val newHigh
  */
 class MemorySession(
     initial: MemoryQuiz,
-    private val speaker: Speaker,
+    speaker: Speaker,
     listener: Listener,
     private val clock: Clock,
     private val highscores: HighscoreStore,
@@ -48,14 +48,18 @@ class MemorySession(
     private val vocabulary = Vocabulary.squares(language)
     private val parser = SquareParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
+    private val captioned = CaptionedSpeaker(speaker)
     private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
-    private val prompter = Prompter<SquarePress>(speaker, listener, clock, listenTimeout, mutableStage)
+    private val prompter = Prompter<SquarePress>(captioned, listener, clock, listenTimeout, mutableStage)
 
     /** The quiz as it is now, for the user interface. */
     val state: StateFlow<MemoryQuiz> = mutableState.asStateFlow()
 
     /** What the session is doing right now, for the user interface. */
     val stage: StateFlow<Stage> = mutableStage.asStateFlow()
+
+    /** The text being spoken, or spoken last while the player answers; null while not running. */
+    val caption: StateFlow<String?> = captioned.caption
 
     /** Repeat or skip was pressed; it answers the question asked right now, else it has no effect. */
     fun press(command: Command) {
@@ -82,28 +86,29 @@ class MemorySession(
                 val next = quiz.evaluate(ask(asked))
                 mutableState.value = next
                 mutableStage.value = Stage.Feedback
-                speaker.speak(phrases.feedback(next))
+                captioned.speak(phrases.feedback(next))
             }
             val quiz = mutableState.value
             val previousBest = highscores.best()
             val newHighscore = quiz.isNewHighscore(previousBest)
             if (newHighscore) highscores.save(quiz.score)
             mutableStage.value = Stage.Closing
-            speaker.speak(phrases.finished(quiz, newHighscore))
+            captioned.speak(phrases.finished(quiz, newHighscore))
             return MemoryResult(quiz, previousBest, newHighscore)
         } finally {
             mutableStage.value = Stage.Idle
+            captioned.clear()
         }
     }
 
     /** Introduces the round, then announces each piece and lets the player memorize it. */
     private suspend fun show(quiz: MemoryQuiz) {
         mutableStage.value = Stage.Showing(0)
-        speaker.speak(phrases.intro(quiz))
+        captioned.speak(phrases.intro(quiz))
         val placed = quiz.placed
         placed.forEachIndexed { i, piece ->
             mutableStage.value = Stage.Showing(i + 1)
-            speaker.speak(phrases.announce(piece))
+            captioned.speak(phrases.announce(piece))
             val pause = if (i == placed.lastIndex) quiz.rules.memorizeLast else quiz.rules.memorize
             mutableStage.value = Stage.Showing(i + 1, clock.nowMillis(), pause)
             clock.sleep(pause)

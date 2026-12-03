@@ -41,7 +41,7 @@ data class KnightResult(val quiz: KnightQuiz, val previousBest: Int, val newHigh
  */
 class KnightSession(
     initial: KnightQuiz,
-    private val speaker: Speaker,
+    speaker: Speaker,
     listener: Listener,
     clock: Clock,
     private val highscores: HighscoreStore,
@@ -52,14 +52,18 @@ class KnightSession(
     private val vocabulary = Vocabulary.squares(language)
     private val parser = SquareParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
+    private val captioned = CaptionedSpeaker(speaker)
     private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
-    private val prompter = Prompter<SquarePress>(speaker, listener, clock, listenTimeout, mutableStage)
+    private val prompter = Prompter<SquarePress>(captioned, listener, clock, listenTimeout, mutableStage)
 
     /** The quiz as it is now, for the user interface. */
     val state: StateFlow<KnightQuiz> = mutableState.asStateFlow()
 
     /** What the session is doing right now, for the user interface. */
     val stage: StateFlow<Stage> = mutableStage.asStateFlow()
+
+    /** The text being spoken, or spoken last while the player answers; null while not running. */
+    val caption: StateFlow<String?> = captioned.caption
 
     /**
      * Repeat or skip was pressed. Like [tap], it answers while a question or the feedback
@@ -90,7 +94,7 @@ class KnightSession(
                 } else {
                     followUp = null
                     mutableStage.value = Stage.Feedback
-                    speaker.speak(feedback)
+                    captioned.speak(feedback)
                 }
             }
             val quiz = mutableState.value
@@ -98,10 +102,11 @@ class KnightSession(
             val newHighscore = quiz.isNewHighscore(previousBest)
             if (newHighscore) highscores.save(quiz.score)
             mutableStage.value = Stage.Closing
-            speaker.speak(phrases.finished(quiz, newHighscore))
+            captioned.speak(phrases.finished(quiz, newHighscore))
             return KnightResult(quiz, previousBest, newHighscore)
         } finally {
             mutableStage.value = Stage.Idle
+            captioned.clear()
         }
     }
 

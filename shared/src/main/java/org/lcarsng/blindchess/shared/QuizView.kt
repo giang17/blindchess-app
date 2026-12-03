@@ -32,6 +32,8 @@ enum class Tone { NEUTRAL, GOOD, BAD }
  * comparisons.
  *
  * @property listenLeft share of the listening time that is left, 1..0
+ * @property caption the text being spoken, or spoken last while the player answers; shown on the
+ *   phone (user 03.12.2026)
  */
 data class QuizView(
     val square: String,
@@ -44,6 +46,7 @@ data class QuizView(
     val message: String,
     val tone: Tone = Tone.NEUTRAL,
     val listenLeft: Float = 1f,
+    val caption: String? = null,
 )
 
 /** What the buttons of the quiz screen do. */
@@ -122,7 +125,7 @@ fun lastGame(quiz: PositionQuiz?, result: SessionResult?): String? = when {
 
 /** The quiz screen for the state of the session. */
 @Composable
-fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean): QuizView {
+fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean, caption: String? = null): QuizView {
     val verdict = quiz.lastVerdict
     // During the feedback the square that was answered stays on screen, not the next one.
     val square = when (stage) {
@@ -175,6 +178,7 @@ fun quizView(quiz: PositionQuiz, stage: Stage, listening: Boolean): QuizView {
         message = message,
         tone = tone,
         listenLeft = listenLeft(stage, listening),
+        caption = caption,
     )
 }
 

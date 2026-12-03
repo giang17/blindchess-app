@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Group
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
@@ -34,7 +35,6 @@ import org.lcarsng.blindchess.shared.PieceGlyph
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.WidePill
-import org.lcarsng.blindchess.shared.toneColor
 
 // The memory quiz on the phone (phase 6, user 03.12.2026: the board with the pieces while they
 // are shown): like the knight quiz, a board to tap, the pieces on it while the round is shown,
@@ -96,7 +96,7 @@ private fun Heading(view: MemoryView) {
                 piece?.let { PieceGlyph(it, 58.sp) }
                 Label(text, 72.sp, weight = FontWeight.SemiBold)
             }
-            Label(view.message.uppercase(), 22.sp, toneColor(view.tone))
+            CaptionLine(view.caption, view.tone, 22.sp)
             Canvas(Modifier.fillMaxWidth().height(8.dp).padding(top = 4.dp)) {
                 val y = size.height / 2
                 drawLine(colors.line, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)

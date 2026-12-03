@@ -42,6 +42,8 @@ import org.lcarsng.blindchess.core.quiz.Stage
  * @property wrong a wrong square named for [asked]
  * @property timeLeft share of the time left, 1..0: to memorize while the round is shown, to
  *   answer while listening
+ * @property caption the text being spoken, or spoken last while the player answers; shown on the
+ *   phone (user 03.12.2026)
  */
 data class MemoryView(
     val round: Int,
@@ -58,6 +60,7 @@ data class MemoryView(
     val message: String,
     val tone: Tone = Tone.NEUTRAL,
     val timeLeft: Float = 1f,
+    val caption: String? = null,
 )
 
 /** Made-up memory screens for design comparisons and screenshots (`--es demo`). */
@@ -102,7 +105,7 @@ class MemoryActions(
 
 /** The memory screen for the state of the session. */
 @Composable
-fun memoryView(quiz: MemoryQuiz, stage: Stage, listening: Boolean): MemoryView {
+fun memoryView(quiz: MemoryQuiz, stage: Stage, listening: Boolean, caption: String? = null): MemoryView {
     val verdict = quiz.lastVerdict
     var pieces = emptyList<PlacedPiece>()
     var latest: PlacedPiece? = null
@@ -173,6 +176,7 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, listening: Boolean): MemoryView {
         message = message,
         tone = tone,
         timeLeft = timeLeft,
+        caption = caption,
     )
 }
 

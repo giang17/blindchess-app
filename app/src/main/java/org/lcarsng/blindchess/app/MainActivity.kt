@@ -40,6 +40,7 @@ import org.lcarsng.blindchess.core.quiz.Highscores
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
+import org.lcarsng.blindchess.shared.DemoCaptions
 import org.lcarsng.blindchess.shared.Game
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Phase
@@ -205,8 +206,9 @@ class MainActivity : ComponentActivity() {
             (active ?: pausedKind) == QuizKind.POSITION && position != null -> {
                 val quiz by position.state.collectAsState()
                 val stage by position.stage.collectAsState()
+                val caption by position.caption.collectAsState()
                 WatchQuiz(
-                    quizView(quiz, stage, chosen.listen),
+                    quizView(quiz, stage, chosen.listen, caption),
                     QuizActions(white = { game.press(Command.WHITE) }, black = { game.press(Command.BLACK) }, pause = game::pause),
                     paused(quiz.points),
                 )
@@ -214,8 +216,9 @@ class MainActivity : ComponentActivity() {
             (active ?: pausedKind) == QuizKind.KNIGHT && knight != null -> {
                 val quiz by knight.state.collectAsState()
                 val stage by knight.stage.collectAsState()
+                val caption by knight.caption.collectAsState()
                 WatchKnight(
-                    knightView(quiz, stage, chosen.listen),
+                    knightView(quiz, stage, chosen.listen, caption),
                     KnightActions(repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
                     paused(quiz.points),
                 )
@@ -223,8 +226,9 @@ class MainActivity : ComponentActivity() {
             (active ?: pausedKind) == QuizKind.MEMORY && memory != null -> {
                 val quiz by memory.state.collectAsState()
                 val stage by memory.stage.collectAsState()
+                val caption by memory.caption.collectAsState()
                 WatchMemory(
-                    memoryView(quiz, stage, chosen.listen),
+                    memoryView(quiz, stage, chosen.listen, caption),
                     MemoryActions(repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
                     paused(quiz.points),
                 )
@@ -262,25 +266,29 @@ private fun DemoScreen(demo: String) {
     val colour = QuizEntry(QuizKind.POSITION, stringResource(R.string.quiz_square_colour), 105)
     val knight = QuizEntry(QuizKind.KNIGHT, stringResource(R.string.quiz_knight), 0)
     val memoryEntry = QuizEntry(QuizKind.MEMORY, stringResource(R.string.quiz_memory), 0)
+    val said = DemoCaptions()
     val quiz = QuizView(
         square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
         phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,
+        caption = said.ask,
     )
     val knightView = KnightView(
         knight = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
         found = listOf("c3", "d6", "f2"), wrong = emptyList(), targets = 8,
         phase = Phase.LISTENING, message = stringResource(R.string.knight_found_of, 3, 8), tone = Tone.GOOD, listenLeft = 0.62f,
+        caption = said.knight,
     )
     when (demo) {
         "wrong" -> WatchQuiz(
             quiz.copy(
                 points = 20, mistakes = 2, phase = Phase.FEEDBACK, tone = Tone.BAD, listenLeft = 1f,
                 message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
+                caption = said.wrong,
             ),
         )
         "ready" -> WatchStart(StartPage(listOf(colour, knight, memoryEntry)))
         "memory-ready" -> WatchStart(StartPage(listOf(memoryEntry, colour, knight)))
-        "memory-ask" -> WatchMemory(MemoryDemo.asking(stringResource(R.string.listening)))
+        "memory-ask" -> WatchMemory(MemoryDemo.asking(stringResource(R.string.listening)).copy(caption = said.memoryAsk))
         "memory-black" -> WatchMemory(MemoryDemo.blackPieces(""))
         "memory-ask-king", "memory-ask-rook" -> WatchMemory(
             MemoryDemo.asking(
@@ -291,7 +299,7 @@ private fun DemoScreen(demo: String) {
         "memory-wrong" -> WatchMemory(
             MemoryDemo.asking(stringResource(R.string.memory_wrong, "d8")).copy(
                 answer = MemoryDemo.pieces[1].square, tone = org.lcarsng.blindchess.shared.Tone.BAD, timeLeft = 1f,
-                phase = Phase.FEEDBACK, mistakes = 2, points = 20,
+                phase = Phase.FEEDBACK, mistakes = 2, points = 20, caption = said.memoryWrong,
             ),
         )
         "paused-memory" -> WatchMemory(MemoryDemo.asking(""), paused = WatchPaused(25))
@@ -306,13 +314,16 @@ private fun DemoScreen(demo: String) {
         )
         "knight-wrong" -> WatchKnight(
             knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
-                message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f),
+                message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f, caption = said.knightWrong),
         )
         else -> {
             // The memory quiz while a round is shown, with 1..5 pieces: memory-3, memory-5.
             val count = Regex("memory-([1-5])").matchEntire(demo)?.groupValues?.get(1)?.toInt()
             if (count != null) {
-                WatchMemory(MemoryDemo.showing(count, stringResource(R.string.memory_memorize, count, maxOf(count, 4))))
+                WatchMemory(
+                    MemoryDemo.showing(count, stringResource(R.string.memory_memorize, count, maxOf(count, 4)))
+                        .copy(caption = said.memoryShown(count)),
+                )
             } else {
                 WatchQuiz(quiz)
             }

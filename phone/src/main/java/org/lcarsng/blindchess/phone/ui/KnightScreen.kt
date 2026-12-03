@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Group
 import org.lcarsng.blindchess.shared.KnightActions
 import org.lcarsng.blindchess.shared.KnightView
@@ -35,7 +36,6 @@ import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.WidePill
-import org.lcarsng.blindchess.shared.toneColor
 
 // The knight quiz on the phone: a board to tap without the knight on it, the square spoken and
 // written, found squares green, wrong ones red (user 02.12.2026: variant B of the matrix
@@ -92,7 +92,7 @@ private fun Heading(view: KnightView) {
                 KnightGlyph(58.sp, colors.accent)
                 Label(view.knight, 72.sp, weight = FontWeight.SemiBold)
             }
-            Label(view.message.uppercase(), 22.sp, toneColor(view.tone))
+            CaptionLine(view.caption, view.tone, 22.sp)
             Canvas(Modifier.fillMaxWidth().height(8.dp).padding(top = 4.dp)) {
                 val y = size.height / 2
                 drawLine(colors.line, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)

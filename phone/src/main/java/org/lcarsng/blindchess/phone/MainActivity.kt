@@ -35,6 +35,7 @@ import org.lcarsng.blindchess.phone.ui.MemoryScreen
 import org.lcarsng.blindchess.phone.ui.Paused
 import org.lcarsng.blindchess.phone.ui.QuizScreen
 import org.lcarsng.blindchess.phone.ui.StartScreen
+import org.lcarsng.blindchess.shared.DemoCaptions
 import org.lcarsng.blindchess.shared.EndView
 import org.lcarsng.blindchess.shared.Game
 import org.lcarsng.blindchess.shared.KnightActions
@@ -156,8 +157,9 @@ class MainActivity : ComponentActivity() {
             QuizKind.POSITION if position != null -> {
                 val quiz by position.state.collectAsState()
                 val stage by position.stage.collectAsState()
+                val caption by position.caption.collectAsState()
                 QuizScreen(
-                    quizView(quiz, stage, chosen.listen),
+                    quizView(quiz, stage, chosen.listen, caption),
                     QuizActions(
                         white = { game.press(Command.WHITE) },
                         black = { game.press(Command.BLACK) },
@@ -171,8 +173,9 @@ class MainActivity : ComponentActivity() {
             QuizKind.KNIGHT if knight != null -> {
                 val quiz by knight.state.collectAsState()
                 val stage by knight.stage.collectAsState()
+                val caption by knight.caption.collectAsState()
                 KnightScreen(
-                    knightView(quiz, stage, chosen.listen),
+                    knightView(quiz, stage, chosen.listen, caption),
                     KnightActions(
                         tap = game::tap,
                         repeat = { game.press(Command.REPEAT) },
@@ -185,8 +188,9 @@ class MainActivity : ComponentActivity() {
             QuizKind.MEMORY if memory != null -> {
                 val quiz by memory.state.collectAsState()
                 val stage by memory.stage.collectAsState()
+                val caption by memory.caption.collectAsState()
                 MemoryScreen(
-                    memoryView(quiz, stage, chosen.listen),
+                    memoryView(quiz, stage, chosen.listen, caption),
                     MemoryActions(
                         tap = game::tap,
                         repeat = { game.press(Command.REPEAT) },
@@ -242,31 +246,40 @@ private fun DemoScreen(demo: String) {
         StartScreen(StartPage(listOf(colour.copy(highscore = if (end.newHighscore) 120 else 105, end = end), knight, memoryEntry)))
         return
     }
+    val said = DemoCaptions()
     val square = QuizView(
         square = "e4", round = 2, rounds = 3, points = 25, mistakes = 1, maxMistakes = 3,
         phase = Phase.LISTENING, message = stringResource(R.string.listening), listenLeft = 0.62f,
+        caption = said.ask,
     )
     val knightView = KnightView(
         knight = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
         found = listOf("c3", "d6", "f2"), wrong = emptyList(), targets = 8,
         phase = Phase.LISTENING, message = stringResource(R.string.knight_found_of, 3, 8), tone = Tone.GOOD, listenLeft = 0.62f,
+        caption = said.knight,
     )
     when (demo) {
         "wrong" -> QuizScreen(
             square.copy(
                 points = 20, mistakes = 2, phase = Phase.FEEDBACK, tone = Tone.BAD, listenLeft = 1f,
                 message = stringResource(R.string.wrong_is, "e4", stringResource(R.string.white)),
+                caption = said.wrong,
             ),
         )
         "ready" -> StartScreen(StartPage(listOf(colour, knight, memoryEntry)))
         "memory-ready" -> StartScreen(StartPage(listOf(memoryEntry, colour, knight)))
-        "memory" -> MemoryScreen(MemoryDemo.showing(3, stringResource(R.string.memory_memorize, 3, 4)))
+        "memory" -> MemoryScreen(
+            MemoryDemo.showing(3, stringResource(R.string.memory_memorize, 3, 4)).copy(caption = said.memoryShown(3)),
+        )
         "memory-5" -> MemoryScreen(MemoryDemo.showing(5, stringResource(R.string.memory_memorize, 5, 5)))
-        "memory-ask" -> MemoryScreen(MemoryDemo.asking(stringResource(R.string.listening)))
+        "memory-ask" -> MemoryScreen(
+            MemoryDemo.asking(stringResource(R.string.listening)).copy(caption = said.memoryAsk),
+        )
         "memory-wrong" -> MemoryScreen(
             MemoryDemo.asking(stringResource(R.string.memory_wrong, "d8")).copy(
                 pieces = listOf(MemoryDemo.pieces[1]), answer = MemoryDemo.pieces[1].square, wrong = Square.parse("d7"),
                 phase = Phase.FEEDBACK, tone = Tone.BAD, timeLeft = 1f, mistakes = 2, points = 20,
+                caption = said.memoryWrong,
             ),
         )
         "paused-memory" -> MemoryScreen(MemoryDemo.asking("").copy(phase = Phase.SPEAKING, timeLeft = 1f), paused = Paused(25))
@@ -280,7 +293,8 @@ private fun DemoScreen(demo: String) {
         )
         "knight-wrong" -> KnightScreen(
             knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
-                message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f),
+                message = stringResource(R.string.knight_wrong, "b1"), listenLeft = 1f,
+                caption = said.knightWrong),
         )
         else -> QuizScreen(square)
     }

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.shared.BoxShape
 import org.lcarsng.blindchess.shared.EndView
+import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Group
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
@@ -167,7 +168,7 @@ private fun Ring(view: QuizView, modifier: Modifier) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Label(view.square, 150.sp, weight = FontWeight.SemiBold)
-            Label(view.message.uppercase(), 24.sp, toneColor(view.tone))
+            CaptionLine(view.caption, view.tone, 24.sp, Modifier.fillMaxWidth(0.78f))
         }
     }
 }
