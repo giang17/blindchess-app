@@ -1,6 +1,6 @@
 # Blind Chess
 
-![Blind Chess — the board in your head, by voice on watch and phone. “Life is a kind of chess.” — Benjamin Franklin](docs/screenshots/banner.png)
+![Blind Chess — the board in your head, by voice on watch and phone. “This game is a touchstone of the mind.” — Goethe, Götz von Berlichingen](docs/screenshots/banner.png)
 
 <p>
 <a href="https://github.com/giang17/blindchess-app/actions/workflows/build.yml"><img src="https://github.com/giang17/blindchess-app/actions/workflows/build.yml/badge.svg" alt="Build"></a>
