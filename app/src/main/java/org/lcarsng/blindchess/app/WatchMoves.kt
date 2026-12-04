@@ -92,15 +92,21 @@ fun WatchMoves(
             else -> {
                 // The spoken text on the veil, the middle fades out under it; taps go through.
                 val veiled = veiled(view.phase)
-                Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
-                Column(Modifier.align(BiasAlignment(0f, -0.1f)).alpha(underVeil(veiled)).then(pause), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        view.asked?.let { PieceGlyph(it.piece, 40.sp) }
-                        Label(view.asked?.square?.toString() ?: "", 56.sp, weight = FontWeight.SemiBold)
-                    }
-                    Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
-                }
-                Buttons(actions, d, Modifier.align(BiasAlignment(0f, BUTTONS_BIAS)))
+                StatusMiddleButtons(
+                    statusBias = -0.66f,
+                    middleBias = -0.1f,
+                    status = { Label(status.uppercase(), 12.sp, colors.dim) },
+                    middle = {
+                        Column(Modifier.alpha(underVeil(veiled)).then(pause), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                view.asked?.let { PieceGlyph(it.piece, 40.sp) }
+                                Label(view.asked?.square?.toString() ?: "", 56.sp, weight = FontWeight.SemiBold)
+                            }
+                            Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
+                        }
+                    },
+                    buttons = { Buttons(actions, d, Modifier) },
+                )
                 BoardCaption(view.caption, d, shown = veiled)
             }
         }

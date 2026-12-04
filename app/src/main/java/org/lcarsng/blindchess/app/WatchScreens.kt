@@ -89,25 +89,31 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: Watc
     // The veil lets taps through: the buttons answer under it, a tap on the middle pauses.
     val veiled = paused == null && veiled(view.phase)
     Ring(if (paused != null) view.copy(listenLeft = 0f) else view, Modifier.fillMaxSize().padding(2.dp), 7.dp)
-    Label(status(view).uppercase(), 12.sp, LocalQuizColors.current.dim, modifier = Modifier.align(BiasAlignment(0f, -0.62f)))
+    val status = status(view).uppercase()
     if (paused != null) {
+        Label(status, 12.sp, LocalQuizColors.current.dim, modifier = Modifier.align(BiasAlignment(0f, -0.62f)))
         ResumeCircle(paused, d * 0.4f, Modifier.align(BiasAlignment(0f, -0.04f)))
-    } else {
-        // A tap on the middle pauses the game; the square is left out while the veil is on.
-        Column(
-            Modifier.align(BiasAlignment(0f, -0.26f)).clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Label(view.square, 60.sp, weight = FontWeight.SemiBold, modifier = Modifier.alpha(underVeil(veiled)))
-        }
-    }
-    if (paused != null) {
         PauseChoices(paused, d, Modifier.align(BiasAlignment(0f, 0.6f)))
     } else {
-        Row(Modifier.align(BiasAlignment(0f, BUTTONS_BIAS)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill(stringResource(R.string.white).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.white)
-            Pill(stringResource(R.string.black).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.black)
-        }
+        val pause = withTap(actions.pause)
+        StatusMiddleButtons(
+            statusBias = -0.62f,
+            middleBias = -0.26f,
+            status = { Label(status, 12.sp, LocalQuizColors.current.dim) },
+            // A tap on the middle pauses the game; the square is left out while the veil is on.
+            middle = {
+                Label(
+                    view.square, 60.sp, weight = FontWeight.SemiBold,
+                    modifier = Modifier.alpha(underVeil(veiled)).clickable(interactionSource = null, indication = null, onClick = pause),
+                )
+            },
+            buttons = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill(stringResource(R.string.white).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.white)
+                    Pill(stringResource(R.string.black).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.black)
+                }
+            },
+        )
     }
     BoardCaption(view.caption, d, shown = veiled)
 }
@@ -164,30 +170,36 @@ fun WatchKnight(
     }
     // The veil lets taps through: the buttons work under it, a tap on the middle pauses.
     val veiled = paused == null && veiled(view.phase)
-    Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
     if (paused != null) {
+        Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
         ResumeCircle(paused, d * 0.4f, Modifier.align(BiasAlignment(0f, -0.04f)))
-    } else {
-        // A tap on the middle pauses the game; the middle fades out under the veil.
-        Column(
-            Modifier.align(BiasAlignment(0f, -0.1f)).alpha(underVeil(veiled))
-                .clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                BasicText("\u265E", style = TextStyle(fontSize = 40.sp, color = colors.accent, lineHeight = 40.sp))
-                Label(view.knight, 56.sp, weight = FontWeight.SemiBold)
-            }
-            Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
-        }
-    }
-    if (paused != null) {
         PauseChoices(paused, d, Modifier.align(BiasAlignment(0f, 0.66f)))
     } else {
-        Row(Modifier.align(BiasAlignment(0f, BUTTONS_BIAS)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
-            Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
-        }
+        val pause = withTap(actions.pause)
+        StatusMiddleButtons(
+            statusBias = -0.66f,
+            middleBias = -0.1f,
+            status = { Label(status.uppercase(), 12.sp, colors.dim) },
+            // A tap on the middle pauses the game; the middle fades out under the veil.
+            middle = {
+                Column(
+                    Modifier.alpha(underVeil(veiled)).clickable(interactionSource = null, indication = null, onClick = pause),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        BasicText("\u265E", style = TextStyle(fontSize = 40.sp, color = colors.accent, lineHeight = 40.sp))
+                        Label(view.knight, 56.sp, weight = FontWeight.SemiBold)
+                    }
+                    Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
+                }
+            },
+            buttons = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
+                    Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
+                }
+            },
+        )
     }
     BoardCaption(view.caption, d, shown = veiled)
 }

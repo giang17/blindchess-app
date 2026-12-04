@@ -87,17 +87,26 @@ fun WatchMemory(
         } else {
             // The spoken text on the veil, the middle fades out under it; taps go through.
             val veiled = veiled(view.phase)
-            Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
-            Column(Modifier.align(BiasAlignment(0f, -0.1f)).alpha(underVeil(veiled)).then(pause), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    view.asked?.let { PieceGlyph(it, 40.sp) }
-                    Label(view.answer?.toString() ?: "?", 56.sp, weight = FontWeight.SemiBold)
-                }
-            }
-            Row(Modifier.align(BiasAlignment(0f, BUTTONS_BIAS)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
-                Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
-            }
+            StatusMiddleButtons(
+                statusBias = -0.66f,
+                middleBias = -0.1f,
+                status = { Label(status.uppercase(), 12.sp, colors.dim) },
+                middle = {
+                    Row(
+                        Modifier.alpha(underVeil(veiled)).then(pause),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        view.asked?.let { PieceGlyph(it, 40.sp) }
+                        Label(view.answer?.toString() ?: "?", 56.sp, weight = FontWeight.SemiBold)
+                    }
+                },
+                buttons = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
+                        Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
+                    }
+                },
+            )
             BoardCaption(view.caption, d, shown = veiled)
         }
     }
