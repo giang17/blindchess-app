@@ -72,7 +72,7 @@ fun WatchMemory(
                 drawArc(ring, -90f, 360f * view.timeLeft, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
             }
         }
-        val status = "${stringResource(R.string.round_short)} ${view.round}/${view.rounds}  ·  ${view.points} ${stringResource(R.string.points_short)}  ·  ${stringResource(R.string.mistakes_short)} ${view.mistakes}/${view.maxMistakes}"
+        val status = status(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
         if (paused != null) {
             Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
             ResumeCircle(paused, d * 0.4f, Modifier.align(BiasAlignment(0f, -0.04f)))

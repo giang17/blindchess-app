@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
             // --es step N: file N already picked.
             val byTaps = intent.getStringExtra("taps") != null
             val step = intent.getStringExtra("step")?.toIntOrNull()
-            setContent { Themed { DemoScreen(demo, byTaps, step) } }
+            setContent { Themed { CompositionLocalProvider(LocalHighscore provides 120) { DemoScreen(demo, byTaps, step) } } }
             return
         }
         lifecycleScope.launch {
@@ -212,6 +212,8 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        val highscores by game.highscores.all.collectAsState(null)
+        CompositionLocalProvider(LocalHighscore provides (active ?: pausedKind)?.let { highscores?.get(it) }) {
         when {
             (active ?: pausedKind) == QuizKind.POSITION && position != null -> {
                 val quiz by position.state.collectAsState()
@@ -261,6 +263,7 @@ class MainActivity : ComponentActivity() {
                 startPage(game, chosen.listen),
                 StartPageActions(play = ::play, newGame = game::newGame),
             ) { settingsOpen = true }
+        }
         }
     }
 

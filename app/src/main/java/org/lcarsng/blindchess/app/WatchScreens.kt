@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -55,8 +56,21 @@ internal fun Watch(content: @Composable BoxWithConstraintsScope.() -> Unit) {
 
 /** "R 2/3 · 25 P · F 1/3" */
 @Composable
-private fun status(view: QuizView): String =
-    "${stringResource(R.string.round_short)} ${view.round}/${view.rounds}  ·  ${view.points} ${stringResource(R.string.points_short)}  ·  ${stringResource(R.string.mistakes_short)} ${view.mistakes}/${view.maxMistakes}"
+private fun status(view: QuizView): String = status(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
+
+/** Highscore of the quiz on screen, for the status line; null shows none. */
+internal val LocalHighscore = staticCompositionLocalOf<Int?> { null }
+
+/** The status line of a quiz: "R 2/3 · 25 P · F 1/3 · HS 120", the highscore from [LocalHighscore]. */
+@Composable
+internal fun status(round: Int, rounds: Int, points: Int, mistakes: Int, maxMistakes: Int): String {
+    val r = "${stringResource(R.string.round_short)} $round/$rounds"
+    val p = stringResource(R.string.points_short)
+    val m = "${stringResource(R.string.mistakes_short)} $mistakes/$maxMistakes"
+    val line = "$r  ·  $points $p  ·  $m"
+    // Chosen from three variants on the watch (04.12.2026): appended, not a second line.
+    return LocalHighscore.current?.let { "$line  ·  ${stringResource(R.string.highscore_short)} $it" } ?: line
+}
 
 /** The ring for the listening time. */
 @Composable
@@ -149,7 +163,7 @@ fun WatchKnight(
 ) = Watch {
     val d = maxWidth
     val colors = LocalQuizColors.current
-    val status = "${stringResource(R.string.round_short)} ${view.round}/${view.rounds}  ·  ${view.points} ${stringResource(R.string.points_short)}  ·  ${stringResource(R.string.mistakes_short)} ${view.mistakes}/${view.maxMistakes}"
+    val status = status(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
     val ring = when (view.tone) {
         Tone.GOOD -> colors.good
         Tone.BAD -> colors.bad

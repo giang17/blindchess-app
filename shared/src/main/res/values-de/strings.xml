@@ -36,6 +36,7 @@
     <string name="round_short">R</string>
     <string name="points_short">P</string>
     <string name="mistakes_short">F</string>
+    <string name="highscore_short">HS</string>
     <string name="new_game_short">Neu</string>
     <!-- End of a game. -->
     <string name="result_finished">Beendet</string>
