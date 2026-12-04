@@ -45,16 +45,20 @@ screen. Answers by button or tap work as well. No account and no internet permis
 | **Moves** | a few pieces and their squares | every square a named piece can move to |
 
 A game has rounds, a limited number of mistakes and a time bonus for quick answers. Each quiz keeps
-its own high score; phone and watch share it. Buttons for “repeat” and “skip” are on every question.
+its own high score; phone and watch share it. Buttons for “repeat” and “skip” are on every question
+(in the square colour quiz on the watch: “white” and “black” only).
 
 ## Features
 
 - **Voice first:** every question is spoken (text-to-speech of the system) and answered by voice.
   Speaking and listening never overlap: a question is one sequence of speak → listen → evaluate → speak.
+- **Vibration:** a tick when listening begins, a click for a right answer, a double click for a
+  wrong one, a long buzz at the end of a game; buttons that do not answer tap when pressed.
 - **Buttons only:** a setting for quiet places. Then nothing is spoken; each text stays on screen
   for its reading time, and squares are named by tapping (on the watch: file, then rank).
 - **Watch and phone:** the same game on both, with a layout of its own for the round screen of the
-  watch, a tile on the watch, landscape on the phone.
+  watch (what is said lies large on a dark veil until the watch listens), a tile on the watch,
+  landscape on the phone.
 - **Pause** keeps the game on its screen; it resumes with the same question.
 - **Languages:** English and German, following the system language.
 
