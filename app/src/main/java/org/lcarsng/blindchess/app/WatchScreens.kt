@@ -39,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Phase
@@ -136,7 +135,9 @@ fun WatchSettings(listen: Boolean, setListen: (Boolean) -> Unit = {}) = Watch {
 
 // --- The knight quiz: like the square colour quiz -- ring, the knight's square large, the
 // squares found so far as text, two buttons (user 02.12.2026: variant A of the matrix
-// 2026-12-02_uhr-springer-varianten.png in the documentation repository) ----------------------
+// 2026-12-02_uhr-springer-varianten.png in the documentation repository). What is spoken lies on
+// the veil as in the square colour quiz, the middle fades out under it (user 04.12.2026); the
+// game by taps keeps its text in the middle of the dial ------------------------------------------
 
 @Composable
 fun WatchKnight(
@@ -167,20 +168,23 @@ fun WatchKnight(
         KnightTapInput(view, actions, d, firstStep)
         return@Watch
     }
+    // The veil lets taps through: the buttons work under it, a tap on the middle pauses.
+    val veiled = paused == null && view.phase != Phase.LISTENING
     Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
     if (paused != null) {
         ResumeCircle(paused, d * 0.4f, Modifier.align(BiasAlignment(0f, -0.04f)))
     } else {
-        // A tap on the middle pauses the game.
+        // A tap on the middle pauses the game; the middle fades out under the veil.
+        val shown by animateFloatAsState(if (veiled) 0f else 1f, label = "knight")
         Column(
-            Modifier.align(BiasAlignment(0f, -0.1f)).clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
+            Modifier.align(BiasAlignment(0f, -0.1f)).alpha(shown)
+                .clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 BasicText("\u265E", style = TextStyle(fontSize = 40.sp, color = colors.accent, lineHeight = 40.sp))
                 Label(view.knight, 56.sp, weight = FontWeight.SemiBold)
             }
-            CaptionLine(view.caption, view.tone, 13.sp, Modifier.width(d * 0.76f))
             Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
         }
     }
@@ -193,4 +197,5 @@ fun WatchKnight(
             Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
         }
     }
+    BoardCaption(view.caption, d, shown = veiled)
 }

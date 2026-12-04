@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Screenshots (debug builds): --es demo ask|speak|wrong|ready|start|paused|settings|knight|knight-wrong|memory-ask|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
+        // Screenshots (debug builds): --es demo ask|speak|wrong|ready|start|paused|settings|knight|knight-speak|knight-wrong|memory-ask|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
         // moves|moves-memorize|moves-ask|moves-done|moves-review|moves-over|moves-ready|paused-moves|
         // paused-quiz|paused-knight shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
@@ -340,6 +340,7 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
         "start" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.finished_bonus, 95, 20)), knight, memoryEntry)))
         "paused" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight, memoryEntry)))
         "knight" -> WatchKnight(knightView, byTaps = byTaps, firstStep = step)
+        "knight-speak" -> WatchKnight(knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL, listenLeft = 1f))
         "paused-quiz" -> WatchQuiz(quiz.copy(phase = Phase.SPEAKING), paused = WatchPaused(25))
         "paused-knight" -> WatchKnight(
             knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL),
