@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.core.SquareColor
 
 /** Antonio (SIL Open Font License 1.1, see OFL-Antonio.txt in this module). */
 val Antonio = FontFamily(
@@ -96,6 +98,13 @@ data class QuizColors(
         }
     }
 }
+
+/**
+ * Fill of an empty [square] on a board: white squares get the paler of [QuizColors.card] and
+ * [QuizColors.line], which one depends on light or dark (a1 was drawn light in dark, 04.12.2026).
+ */
+fun QuizColors.squareFill(square: Square): Color =
+    if ((square.color == SquareColor.WHITE) == light) card else line
 
 val LocalQuizColors = staticCompositionLocalOf<QuizColors> { error("no QuizColors") }
 
