@@ -20,9 +20,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
+import org.lcarsng.blindchess.shared.Phase
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizView
@@ -76,23 +80,31 @@ private fun Ring(view: QuizView, modifier: Modifier, width: Dp) {
 }
 
 // --- The quiz: ring at the edge, the square, two buttons (user 02.12.2026: variant A of the
-// matrix 2026-12-02_uhr-quiz-varianten.png in the documentation repository) ----------------------
+// matrix 2026-12-02_uhr-quiz-varianten.png in the documentation repository). What is spoken lies
+// on the veil of the boards ([BoardCaption]) over the whole circle, buttons included, and the square
+// is left out under it so that it does not show through the text; while listening the veil is gone
+// and the square stands alone (user 04.12.2026: variant D of 2026-12-04_uhr-farbquiz-schleier-varianten.png;
+// rejected: A, the square through the veil; B, the buttons bright above it; C, a veil only for the
+// feedback) ------------------------------------------------------------------------------------
 
 @Composable
 fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: WatchPaused? = null) = Watch {
     val d = maxWidth
+    // The veil lets taps through: the buttons answer under it, a tap on the middle pauses.
+    val veiled = paused == null && view.phase != Phase.LISTENING
     Ring(if (paused != null) view.copy(listenLeft = 0f) else view, Modifier.fillMaxSize().padding(2.dp), 7.dp)
     Label(status(view).uppercase(), 12.sp, LocalQuizColors.current.dim, modifier = Modifier.align(BiasAlignment(0f, -0.62f)))
     if (paused != null) {
         ResumeCircle(paused, d * 0.4f, Modifier.align(BiasAlignment(0f, -0.04f)))
     } else {
-        // A tap on the middle pauses the game.
+        // A tap on the middle pauses the game; the square is left out while the veil is on.
         Column(
             Modifier.align(BiasAlignment(0f, -0.26f)).clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Label(view.square, 60.sp, weight = FontWeight.SemiBold)
-            CaptionLine(view.caption, view.tone, 13.sp, Modifier.width(d * 0.76f))
+            // Fades as the veil fades in and out, so the two never show at once.
+            val shown by animateFloatAsState(if (veiled) 0f else 1f, label = "square")
+            Label(view.square, 60.sp, weight = FontWeight.SemiBold, modifier = Modifier.alpha(shown))
         }
     }
     val bottom = Modifier.align(BiasAlignment(0f, 0.6f))
@@ -104,6 +116,7 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: Watc
             Pill(stringResource(R.string.black).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.black)
         }
     }
+    BoardCaption(view.caption, d, shown = veiled)
 }
 
 /** The settings page; a tap moves on to the next value, back with the back gesture. */
