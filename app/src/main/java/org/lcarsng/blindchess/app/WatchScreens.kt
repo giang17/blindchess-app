@@ -101,11 +101,10 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: Watc
             Label(view.square, 60.sp, weight = FontWeight.SemiBold, modifier = Modifier.alpha(underVeil(veiled)))
         }
     }
-    val bottom = Modifier.align(BiasAlignment(0f, 0.6f))
     if (paused != null) {
-        PauseChoices(paused, d, bottom)
+        PauseChoices(paused, d, Modifier.align(BiasAlignment(0f, 0.6f)))
     } else {
-        Row(bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.align(BiasAlignment(0f, BUTTONS_BIAS)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill(stringResource(R.string.white).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.white)
             Pill(stringResource(R.string.black).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.black)
         }
@@ -182,11 +181,10 @@ fun WatchKnight(
             Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
         }
     }
-    val bottom = Modifier.align(BiasAlignment(0f, 0.66f))
     if (paused != null) {
-        PauseChoices(paused, d, bottom)
+        PauseChoices(paused, d, Modifier.align(BiasAlignment(0f, 0.66f)))
     } else {
-        Row(bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.align(BiasAlignment(0f, BUTTONS_BIAS)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
             Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
         }

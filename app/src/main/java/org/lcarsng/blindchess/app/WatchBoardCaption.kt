@@ -29,6 +29,14 @@ import org.lcarsng.blindchess.shared.Phase
 fun veiled(phase: Phase): Boolean = phase != Phase.LISTENING
 
 /**
+ * Where the buttons of the quiz screens sit, as bias from the middle: the same in every quiz, high
+ * enough not to cling to the ring now that the line under the square is gone (user 04.12.2026:
+ * variant A of 2026-12-04_uhr-knoepfe-schrift-varianten.png; rejected: B and C, higher, with the
+ * middle lifted and the text at 18 and 19 sp).
+ */
+internal const val BUTTONS_BIAS = 0.52f
+
+/**
  * How much the middle of a quiz screen shows under the veil, for `Modifier.alpha`: it fades out as
  * the veil fades in and back as it goes, so that it never shows through the text.
  */
@@ -45,7 +53,7 @@ fun underVeil(veiled: Boolean): Float = animateFloatAsState(if (veiled) 0f else 
  * User 03.12.2026: before, a long text ran from a narrow line below the board into it and was lost
  * on a red square; a framed box in the middle (variant C of 2026-12-03_uhr-text-ueber-brett-varianten.png
  * in the documentation repository) was replaced the same evening by this simpler veil, first 60 %,
- * then 30 % transparent.
+ * then 30 % transparent. The text 17 sp since 04.12.2026 (15 before).
  */
 @Composable
 fun BoxScope.BoardCaption(caption: String?, d: Dp, shown: Boolean = true) {
@@ -60,7 +68,7 @@ fun BoxScope.BoardCaption(caption: String?, d: Dp, shown: Boolean = true) {
             Modifier.fillMaxSize().padding(9.dp).background(Color.Black.copy(alpha = 0.7f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Label(caption ?: "", 15.sp, LocalQuizColors.current.text, modifier = Modifier.width(d * 0.8f))
+            Label(caption ?: "", 17.sp, LocalQuizColors.current.text, modifier = Modifier.width(d * 0.8f))
         }
     }
 }

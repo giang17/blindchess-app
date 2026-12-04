@@ -100,7 +100,7 @@ fun WatchMoves(
                     }
                     Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
                 }
-                Buttons(actions, d, Modifier.align(BiasAlignment(0f, 0.66f)))
+                Buttons(actions, d, Modifier.align(BiasAlignment(0f, BUTTONS_BIAS)))
                 BoardCaption(view.caption, d, shown = veiled)
             }
         }

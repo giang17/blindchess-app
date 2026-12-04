@@ -94,7 +94,7 @@ fun WatchMemory(
                     Label(view.answer?.toString() ?: "?", 56.sp, weight = FontWeight.SemiBold)
                 }
             }
-            Row(Modifier.align(BiasAlignment(0f, 0.66f)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.align(BiasAlignment(0f, BUTTONS_BIAS)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
                 Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
             }
