@@ -65,6 +65,22 @@ class VoskListener(
     private val lock = Mutex()
     private val loaded = mutableMapOf<Language, Model>()
 
+    /**
+     * One recording at a time: a recognizer is not thread-safe, and a cancelled [listen] may
+     * still be inside Vosk when the next one starts.
+     */
+    private val recording = Mutex()
+
+    /**
+     * Recognizers kept per language and grammar, most recently used last, reset before each
+     * attempt instead of made anew. Vosk crashed natively in its grammar search about 1 s into
+     * a fresh recognizer (watch, 04.12.2026: 2 of 23 attempts), whatever the grammar.
+     */
+    private val recognizers = object : LinkedHashMap<String, Recognizer>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Recognizer>): Boolean =
+            (size > MAX_RECOGNIZERS).also { if (it) eldest.value.close() }
+    }
+
     /** Loads the model of [language] once (seconds); [listen] does it too when needed. */
     suspend fun load(language: Language): Unit = withContext(Dispatchers.IO) { model(language) }
 
@@ -114,7 +130,7 @@ class VoskListener(
         var restarts = 0
         while (true) {
             val left = (deadline - clock.nowMillis()).coerceAtLeast(MIN_LISTEN_MILLIS)
-            listenWith(model, phrases, language, left.milliseconds)?.let { return@withContext it }
+            recording.withLock { listenWith(model, phrases, language, left.milliseconds) }?.let { return@withContext it }
             if (++restarts > MAX_RESTARTS) return@withContext Heard.Failure("microphone delivers only full scale")
         }
         @Suppress("UNREACHABLE_CODE")
@@ -147,12 +163,21 @@ class VoskListener(
             record.release()
             return Heard.Failure("microphone not available")
         }
+        val key = "${language.tag}|$grammar"
+        val kept = recognizers[key]
         // Written before Vosk gets the grammar: the line "listen" comes only at the end, so a
         // native crash inside Vosk would leave no trace of the attempt that caused it.
-        if (trace) trace("vosk_start", JSONObject().put("lang", language.tag).put("grammar", JSONArray(grammar)))
-        val recognizer = Recognizer(model, SAMPLE_RATE.toFloat(), grammar)
+        if (trace) {
+            trace("vosk_start", JSONObject().put("lang", language.tag).put("reused", kept != null)
+                .put("grammar", JSONArray(grammar)))
+        }
+        val recognizer = kept?.also { it.reset() }
+            ?: Recognizer(model, SAMPLE_RATE.toFloat(), grammar).also {
+                it.setWords(true)
+                recognizers[key] = it
+            }
+        log.put("reused", kept != null)
         try {
-            recognizer.setWords(true)
             endSilence?.let {
                 // Silence alone (nothing decoded) is ended by our own timeout, not by Vosk.
                 recognizer.setEndpointerDelays(timeout.inWholeMilliseconds / 1000f + 1, it, resultTimeout.inWholeMilliseconds / 1000f)
@@ -219,7 +244,6 @@ class VoskListener(
             } catch (_: IllegalStateException) {
             }
             record.release()
-            recognizer.close()
             if (trace) trace("listen", log.put("rms", levels))
         }
     }
@@ -274,8 +298,10 @@ class VoskListener(
         }
     }
 
-    /** Frees the models. */
+    /** Frees the recognizers and the models. */
     override fun close() {
+        recognizers.values.forEach { it.close() }
+        recognizers.clear()
         loaded.values.forEach { it.close() }
         loaded.clear()
     }
@@ -287,6 +313,9 @@ class VoskListener(
         const val STUCK_CHUNKS = 5
         const val FULL_SCALE = 32767
         const val MAX_RESTARTS = 2
+
+        /** Grammars kept at once: a quiz uses one or two (answers, and squares on the board). */
+        const val MAX_RECOGNIZERS = 4
 
         /** Shortest time worth recording again after a stuck microphone. */
         const val MIN_LISTEN_MILLIS = 1000L
