@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -28,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.MemoryActions
@@ -85,18 +85,20 @@ fun WatchMemory(
             // A game by buttons only: the square is tapped, there is no voice to name it.
             MemoryTapInput(view, actions, d, firstStep)
         } else {
+            // The spoken text on the veil, the middle fades out under it; taps go through.
+            val veiled = veiled(view.phase)
             Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
-            Column(Modifier.align(BiasAlignment(0f, -0.1f)).then(pause), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.align(BiasAlignment(0f, -0.1f)).alpha(underVeil(veiled)).then(pause), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     view.asked?.let { PieceGlyph(it, 40.sp) }
                     Label(view.answer?.toString() ?: "?", 56.sp, weight = FontWeight.SemiBold)
                 }
-                CaptionLine(view.caption, view.tone, 13.sp, Modifier.width(d * 0.76f))
             }
             Row(Modifier.align(BiasAlignment(0f, 0.66f)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
                 Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
             }
+            BoardCaption(view.caption, d, shown = veiled)
         }
     }
 

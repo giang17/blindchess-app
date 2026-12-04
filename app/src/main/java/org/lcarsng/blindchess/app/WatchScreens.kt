@@ -23,9 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -41,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
-import org.lcarsng.blindchess.shared.Phase
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizView
@@ -90,7 +87,7 @@ private fun Ring(view: QuizView, modifier: Modifier, width: Dp) {
 fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: WatchPaused? = null) = Watch {
     val d = maxWidth
     // The veil lets taps through: the buttons answer under it, a tap on the middle pauses.
-    val veiled = paused == null && view.phase != Phase.LISTENING
+    val veiled = paused == null && veiled(view.phase)
     Ring(if (paused != null) view.copy(listenLeft = 0f) else view, Modifier.fillMaxSize().padding(2.dp), 7.dp)
     Label(status(view).uppercase(), 12.sp, LocalQuizColors.current.dim, modifier = Modifier.align(BiasAlignment(0f, -0.62f)))
     if (paused != null) {
@@ -101,9 +98,7 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: Watc
             Modifier.align(BiasAlignment(0f, -0.26f)).clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Fades as the veil fades in and out, so the two never show at once.
-            val shown by animateFloatAsState(if (veiled) 0f else 1f, label = "square")
-            Label(view.square, 60.sp, weight = FontWeight.SemiBold, modifier = Modifier.alpha(shown))
+            Label(view.square, 60.sp, weight = FontWeight.SemiBold, modifier = Modifier.alpha(underVeil(veiled)))
         }
     }
     val bottom = Modifier.align(BiasAlignment(0f, 0.6f))
@@ -169,15 +164,14 @@ fun WatchKnight(
         return@Watch
     }
     // The veil lets taps through: the buttons work under it, a tap on the middle pauses.
-    val veiled = paused == null && view.phase != Phase.LISTENING
+    val veiled = paused == null && veiled(view.phase)
     Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
     if (paused != null) {
         ResumeCircle(paused, d * 0.4f, Modifier.align(BiasAlignment(0f, -0.04f)))
     } else {
         // A tap on the middle pauses the game; the middle fades out under the veil.
-        val shown by animateFloatAsState(if (veiled) 0f else 1f, label = "knight")
         Column(
-            Modifier.align(BiasAlignment(0f, -0.1f)).alpha(shown)
+            Modifier.align(BiasAlignment(0f, -0.1f)).alpha(underVeil(veiled))
                 .clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

@@ -1,6 +1,7 @@
 package org.lcarsng.blindchess.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -19,6 +20,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
+import org.lcarsng.blindchess.shared.Phase
+
+/**
+ * True while the spoken text of a quiz screen lies on the veil: while anything is said (question,
+ * feedback, result), not while listening (user 04.12.2026, all quizzes on the watch).
+ */
+fun veiled(phase: Phase): Boolean = phase != Phase.LISTENING
+
+/**
+ * How much the middle of a quiz screen shows under the veil, for `Modifier.alpha`: it fades out as
+ * the veil fades in and back as it goes, so that it never shows through the text.
+ */
+@Composable
+fun underVeil(veiled: Boolean): Float = animateFloatAsState(if (veiled) 0f else 1f, label = "underVeil").value
 
 /**
  * The spoken text over a board on a screen [d] wide: white in the middle of the round screen, where

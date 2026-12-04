@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -31,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.PlacedPiece
 import org.lcarsng.blindchess.core.Square
-import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.MovesActions
@@ -90,16 +90,18 @@ fun WatchMoves(
             }
             byTaps -> MovesTapInput(view, actions, d, firstStep)
             else -> {
+                // The spoken text on the veil, the middle fades out under it; taps go through.
+                val veiled = veiled(view.phase)
                 Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
-                Column(Modifier.align(BiasAlignment(0f, -0.1f)).then(pause), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.align(BiasAlignment(0f, -0.1f)).alpha(underVeil(veiled)).then(pause), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         view.asked?.let { PieceGlyph(it.piece, 40.sp) }
                         Label(view.asked?.square?.toString() ?: "", 56.sp, weight = FontWeight.SemiBold)
                     }
-                    CaptionLine(view.caption, view.tone, 13.sp, Modifier.width(d * 0.76f))
                     Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
                 }
                 Buttons(actions, d, Modifier.align(BiasAlignment(0f, 0.66f)))
+                BoardCaption(view.caption, d, shown = veiled)
             }
         }
     }

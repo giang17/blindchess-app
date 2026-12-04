@@ -118,8 +118,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Screenshots (debug builds): --es demo ask|speak|wrong|ready|start|paused|settings|knight|knight-speak|knight-wrong|memory-ask|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
-        // moves|moves-memorize|moves-ask|moves-done|moves-review|moves-over|moves-ready|paused-moves|
+        // Screenshots (debug builds): --es demo ask|speak|wrong|ready|start|paused|settings|knight|knight-speak|knight-wrong|memory-ask|memory-speak|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
+        // moves|moves-memorize|moves-ask|moves-speak|moves-done|moves-review|moves-over|moves-ready|paused-moves|
         // paused-quiz|paused-knight shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
@@ -313,6 +313,7 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
         "ready" -> WatchStart(StartPage(listOf(colour, knight, memoryEntry)))
         "memory-ready" -> WatchStart(StartPage(listOf(memoryEntry, colour, knight)))
         "memory-ask" -> WatchMemory(MemoryDemo.asking().copy(caption = said.memoryAsk), byTaps = byTaps, firstStep = step)
+        "memory-speak" -> WatchMemory(MemoryDemo.asking().copy(caption = said.memoryAsk, phase = Phase.SPEAKING, timeLeft = 1f))
         "memory-black" -> WatchMemory(MemoryDemo.blackPieces())
         "memory-ask-king", "memory-ask-rook" -> WatchMemory(
             MemoryDemo.asking(
@@ -332,6 +333,7 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
         "moves" -> WatchMoves(MovesDemo.showing(4).copy(caption = said.movesShown(4)))
         "moves-memorize" -> WatchMoves(MovesDemo.showing(4).copy(caption = said.movesShown(4), looking = true))
         "moves-ask" -> WatchMoves(MovesDemo.asking().copy(caption = said.movesAsk), byTaps = byTaps, firstStep = step)
+        "moves-speak" -> WatchMoves(MovesDemo.asking().copy(caption = said.movesAsk, phase = Phase.SPEAKING, timeLeft = 1f))
         "moves-done" -> WatchMoves(MovesDemo.done().copy(caption = said.movesDone))
         "moves-review" -> WatchMoves(MovesDemo.done().copy(caption = said.movesDone, looking = true, timeLeft = 0.6f))
         "moves-over" -> WatchMoves(MovesDemo.done().copy(caption = said.movesOver, mistakes = 3, points = -9))
