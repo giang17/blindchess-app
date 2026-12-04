@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Group
 import org.lcarsng.blindchess.shared.KnightActions
@@ -121,7 +122,7 @@ private fun Board(view: KnightView, tap: (Square) -> Unit, modifier: Modifier = 
                     val fill = when {
                         found -> colors.good
                         wrong -> colors.bad
-                        (file + rank) % 2 == 0 -> colors.line
+                        square.color == SquareColor.WHITE -> colors.line
                         else -> colors.card
                     }
                     Box(

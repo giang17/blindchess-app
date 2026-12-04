@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.PlacedPiece
 import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.MovesActions
@@ -138,7 +139,7 @@ private fun MovesBoard(view: MovesView, side: Dp, pieces: List<PlacedPiece>, gly
                     when (square) {
                         in view.found -> colors.good
                         in view.wrong -> colors.bad
-                        else -> if ((f + r) % 2 == 0) colors.line else Color(0xFF202020)
+                        else -> if (square.color == SquareColor.WHITE) colors.line else Color(0xFF202020)
                     },
                     Offset(f * c, (7 - r) * c), Size(c, c),
                 )

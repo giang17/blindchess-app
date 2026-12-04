@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.MemoryActions
@@ -123,7 +125,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.SmallBoar
             val c = size.width / 8
             for (f in 0..7) for (r in 0..7) {
                 drawRect(
-                    if ((f + r) % 2 == 0) colors.line else Color(0xFF202020),
+                    if (Square(f, r).color == SquareColor.WHITE) colors.line else Color(0xFF202020),
                     Offset(f * c, (7 - r) * c), Size(c, c),
                 )
             }

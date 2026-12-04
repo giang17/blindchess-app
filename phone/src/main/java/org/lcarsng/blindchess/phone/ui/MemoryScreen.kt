@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.Square
+import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Group
 import org.lcarsng.blindchess.shared.Label
@@ -121,7 +122,7 @@ private fun Board(view: MemoryView, tap: (Square) -> Unit, modifier: Modifier = 
                     val fill = when (square) {
                         view.wrong -> colors.bad
                         view.answer -> if (view.tone == Tone.GOOD) colors.good else colors.accent
-                        else -> if ((file + rank) % 2 == 0) colors.line else colors.card
+                        else -> if (square.color == SquareColor.WHITE) colors.line else colors.card
                     }
                     Box(
                         Modifier.weight(1f).fillMaxSize().background(fill).clickable(role = Role.Button) { tap(square) },
