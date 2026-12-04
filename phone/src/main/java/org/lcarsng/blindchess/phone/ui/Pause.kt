@@ -17,6 +17,7 @@ import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
+import org.lcarsng.blindchess.shared.withTap
 
 /**
  * A paused game stays on its own screen: the middle (ring or board) becomes a large "resume",
@@ -38,7 +39,7 @@ internal const val DIMMED = 0.25f
 internal fun ResumeArea(paused: Paused, modifier: Modifier) {
     val colors = LocalQuizColors.current
     Box(
-        modifier.clip(BoxShape).background(colors.accent).clickable(role = Role.Button, onClick = paused.resume),
+        modifier.clip(BoxShape).background(colors.accent).clickable(role = Role.Button, onClick = withTap(paused.resume)),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

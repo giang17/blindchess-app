@@ -37,6 +37,7 @@ import org.lcarsng.blindchess.shared.PieceGlyph
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
+import org.lcarsng.blindchess.shared.withTap
 
 // The memory quiz on the watch (phase 6). While a round is shown a small board with the pieces,
 // the newest one framed (user 03.12.2026: variant A of the matrix 2026-12-03_uhr-figuren-varianten.png
@@ -77,7 +78,7 @@ fun WatchMemory(
             return@BoxWithConstraints
         }
         // A tap on the middle pauses the game.
-        val pause = Modifier.clickable(interactionSource = null, indication = null, onClick = actions.pause)
+        val pause = Modifier.clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause))
         if (showing) {
             SmallBoard(view, d, status, pause)
         } else if (byTaps) {

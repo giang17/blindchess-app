@@ -59,6 +59,7 @@ import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.WidePill
 import org.lcarsng.blindchess.shared.toneColor
+import org.lcarsng.blindchess.shared.withTap
 
 /**
  * A screen: upright one column ([content]); across ([across], when given) a row, with a square
@@ -177,8 +178,8 @@ private fun Ring(view: QuizView, modifier: Modifier) {
 @Composable
 private fun Answers(actions: QuizActions) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WidePill(stringResource(R.string.white).uppercase(), Modifier.weight(1f), height = 76.dp, size = 34.sp, onClick = actions.white)
-        WidePill(stringResource(R.string.black).uppercase(), Modifier.weight(1f), height = 76.dp, size = 34.sp, onClick = actions.black)
+        WidePill(stringResource(R.string.white).uppercase(), Modifier.weight(1f), height = 76.dp, size = 34.sp, answers = true, onClick = actions.white)
+        WidePill(stringResource(R.string.black).uppercase(), Modifier.weight(1f), height = 76.dp, size = 34.sp, answers = true, onClick = actions.black)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WidePill(stringResource(R.string.repeat).uppercase(), Modifier.weight(1f), onClick = actions.repeat)
@@ -260,7 +261,7 @@ private fun StartArea(first: QuizEntry, actions: StartPageActions, modifier: Mod
         else -> R.string.start
     }
     Box(
-        modifier.clip(BoxShape).background(colors.accent).clickable(role = Role.Button) { actions.play(first.kind) },
+        modifier.clip(BoxShape).background(colors.accent).clickable(role = Role.Button, onClick = withTap { actions.play(first.kind) }),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -289,7 +290,7 @@ private fun QuizBar(entry: QuizEntry, onClick: () -> Unit) {
     val colors = LocalQuizColors.current
     Row(
         Modifier.fillMaxWidth().height(110.dp).clip(BoxShape).background(colors.card)
-            .border(1.5.dp, colors.accent, BoxShape).clickable(role = Role.Button, onClick = onClick)
+            .border(1.5.dp, colors.accent, BoxShape).clickable(role = Role.Button, onClick = withTap(onClick))
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

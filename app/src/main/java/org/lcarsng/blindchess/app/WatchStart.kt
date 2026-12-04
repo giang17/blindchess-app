@@ -45,6 +45,7 @@ import org.lcarsng.blindchess.shared.StartPage
 import org.lcarsng.blindchess.shared.StartPageActions
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.toneColor
+import org.lcarsng.blindchess.shared.withTap
 
 // --- Start: one button per quiz, the one played last on top; the settings on a page of their
 // own (user 02.12.2026: variant A of the matrix 2026-12-02_uhr-auswahl-varianten.png in the
@@ -143,7 +144,7 @@ private fun QuizButton(line: StartItem.Quiz, d: Dp, morph: SurfaceTransformation
         modifier.width(d * 0.88f).height(high)
             // The tap before the transformation: behind it, taps did not arrive (03.12.2026).
             .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = withTap(onClick))
             .graphicsLayer { with(morph) { applyContainerTransformation() } }
             .paint(morph.createContainerPainter(ColorPainter(ground), shape)),
         contentAlignment = Alignment.CenterStart,

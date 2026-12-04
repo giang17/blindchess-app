@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -137,7 +139,25 @@ fun Label(
     )
 }
 
-/** A button of the bars: outlined, or filled when [filled]. */
+/**
+ * [onClick] with the short tap of the system first, for a button that does not answer
+ * (user 04.12.2026). A button that answers a question (white, black, a square) gives none: the
+ * vibration for right or wrong follows at once, and a tap before it would make a right answer
+ * feel like the double click of a wrong one. The tap follows the setting "touch vibration".
+ */
+@Composable
+fun withTap(onClick: () -> Unit): () -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return {
+        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+        onClick()
+    }
+}
+
+/**
+ * A button of the bars: outlined, or filled when [filled]. It taps when pressed ([withTap]),
+ * unless it [answers] a question.
+ */
 @Composable
 fun Pill(
     text: String,
@@ -145,9 +165,12 @@ fun Pill(
     filled: Boolean = false,
     height: Dp = 44.dp,
     size: TextUnit = 20.sp,
+    answers: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalQuizColors.current
+    val tapping = withTap(onClick)
+    val click = if (answers) onClick else tapping
     Box(
         modifier
             .defaultMinSize(minWidth = 48.dp)
@@ -155,7 +178,7 @@ fun Pill(
             .clip(BoxShape)
             .background(if (filled) colors.accent else colors.card)
             .then(if (filled) Modifier else Modifier.border(1.5.dp, colors.accent, BoxShape))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = click)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -165,5 +188,12 @@ fun Pill(
 
 /** A button as wide as its place. */
 @Composable
-fun WidePill(text: String, modifier: Modifier = Modifier, filled: Boolean = false, height: Dp = 44.dp, size: TextUnit = 20.sp, onClick: () -> Unit) =
-    Pill(text, modifier.fillMaxWidth(), filled, height, size, onClick)
+fun WidePill(
+    text: String,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    height: Dp = 44.dp,
+    size: TextUnit = 20.sp,
+    answers: Boolean = false,
+    onClick: () -> Unit,
+) = Pill(text, modifier.fillMaxWidth(), filled, height, size, answers, onClick)

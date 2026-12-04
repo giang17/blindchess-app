@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -69,6 +71,8 @@ private fun BoxWithConstraintsScope.FileRankPicker(
 ) {
     val colors = LocalQuizColors.current
     var file by remember(key) { mutableStateOf(firstStep) }
+    // Picking the file taps; naming the square answers, its vibration follows (withTap).
+    val haptics = LocalHapticFeedback.current
     val radius = d * 0.36f
     val button = d * 0.17f
     for (i in 0..7) {
@@ -81,6 +85,7 @@ private fun BoxWithConstraintsScope.FileRankPicker(
                 .clickable(role = Role.Button) {
                     val picked = file
                     if (picked == null) {
+                        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                         file = i
                     } else {
                         file = null

@@ -40,6 +40,7 @@ import org.lcarsng.blindchess.shared.PieceGlyph
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
+import org.lcarsng.blindchess.shared.withTap
 
 // The moves quiz on the watch (phase 7). While a round is shown a small board with the pieces as
 // in the memory quiz, the newest one framed; once the question is done the same board with all
@@ -80,7 +81,7 @@ fun WatchMoves(
             return@BoxWithConstraints
         }
         // A tap on the middle pauses the game.
-        val pause = Modifier.clickable(interactionSource = null, indication = null, onClick = actions.pause)
+        val pause = Modifier.clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause))
         when {
             view.asked == null || view.done -> {
                 Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.72f)))

@@ -23,6 +23,7 @@ import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
+import org.lcarsng.blindchess.shared.withTap
 
 /**
  * A paused game on the watch stays on its screen: a tap on the middle (or back) pauses, the
@@ -42,7 +43,7 @@ class WatchPaused(
 internal fun ResumeCircle(paused: WatchPaused, size: Dp, modifier: Modifier) {
     val colors = LocalQuizColors.current
     Box(
-        modifier.size(size).clip(CircleShape).background(colors.accent).clickable(role = Role.Button, onClick = paused.resume),
+        modifier.size(size).clip(CircleShape).background(colors.accent).clickable(role = Role.Button, onClick = withTap(paused.resume)),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

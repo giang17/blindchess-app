@@ -44,6 +44,7 @@ import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizView
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
+import org.lcarsng.blindchess.shared.withTap
 
 // The screens of the watch app. Sizes follow the round screen.
 
@@ -87,7 +88,7 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: Watc
     } else {
         // A tap on the middle pauses the game.
         Column(
-            Modifier.align(BiasAlignment(0f, -0.26f)).clickable(interactionSource = null, indication = null, onClick = actions.pause),
+            Modifier.align(BiasAlignment(0f, -0.26f)).clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Label(view.square, 60.sp, weight = FontWeight.SemiBold)
@@ -99,8 +100,8 @@ fun WatchQuiz(view: QuizView, actions: QuizActions = QuizActions(), paused: Watc
         PauseChoices(paused, d, bottom)
     } else {
         Row(bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill(stringResource(R.string.white).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, onClick = actions.white)
-            Pill(stringResource(R.string.black).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, onClick = actions.black)
+            Pill(stringResource(R.string.white).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.white)
+            Pill(stringResource(R.string.black).uppercase(), Modifier.width(d * 0.31f), height = 38.dp, size = 15.sp, answers = true, onClick = actions.black)
         }
     }
 }
@@ -159,7 +160,7 @@ fun WatchKnight(
     } else {
         // A tap on the middle pauses the game.
         Column(
-            Modifier.align(BiasAlignment(0f, -0.1f)).clickable(interactionSource = null, indication = null, onClick = actions.pause),
+            Modifier.align(BiasAlignment(0f, -0.1f)).clickable(interactionSource = null, indication = null, onClick = withTap(actions.pause)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
