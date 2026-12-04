@@ -147,6 +147,9 @@ class VoskListener(
             record.release()
             return Heard.Failure("microphone not available")
         }
+        // Written before Vosk gets the grammar: the line "listen" comes only at the end, so a
+        // native crash inside Vosk would leave no trace of the attempt that caused it.
+        if (trace) trace("vosk_start", JSONObject().put("lang", language.tag).put("grammar", JSONArray(grammar)))
         val recognizer = Recognizer(model, SAMPLE_RATE.toFloat(), grammar)
         try {
             recognizer.setWords(true)
