@@ -2,6 +2,7 @@ package org.lcarsng.blindchess.phone
 
 import android.Manifest
 import android.app.Application
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -86,6 +87,14 @@ class MainActivity : ComponentActivity() {
     /** The quiz to start once the microphone is allowed. */
     private var waitingToPlay = QuizKind.POSITION
 
+    /**
+     * The demo screen asked for with `--es demo`; null when the task comes back from the recent
+     * apps: they keep the start intent, so after a force stop (no [onStop]) the made-up screen
+     * came back instead of the app (watch, 04.12.2026).
+     */
+    private val demoAsked: String?
+        get() = intent.getStringExtra("demo")?.takeIf { intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -94,7 +103,7 @@ class MainActivity : ComponentActivity() {
         // memory|memory-5|memory-ask|memory-wrong|memory-ready|paused-memory|
         // moves|moves-ask|moves-done|moves-ready|paused-moves shows a screen with made-up content,
         // without sound; also while the phone is locked.
-        val demo = intent.getStringExtra("demo")
+        val demo = demoAsked
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -118,7 +127,7 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) game.pause()
         // A demo screen must not stay behind: opened again from the launcher, the task would
         // show the made-up screen instead of the app (seen on the watch 02.12.2026).
-        if (intent.getStringExtra("demo") != null) finishAndRemoveTask()
+        if (demoAsked != null) finishAndRemoveTask()
         super.onStop()
     }
 

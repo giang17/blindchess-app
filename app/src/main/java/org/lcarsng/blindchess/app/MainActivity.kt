@@ -2,6 +2,7 @@ package org.lcarsng.blindchess.app
 
 import android.Manifest
 import android.app.Application
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -116,6 +117,14 @@ class MainActivity : ComponentActivity() {
             game.play(waitingToPlay, settings.languageFor(), listen = granted)
         }
 
+    /**
+     * The demo screen asked for with `--es demo`; null when the task comes back from the recent
+     * apps: they keep the start intent, so after a force stop (no [onStop]) the made-up screen
+     * came back instead of the app (watch, 04.12.2026).
+     */
+    private val demoAsked: String?
+        get() = intent.getStringExtra("demo")?.takeIf { intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Screenshots (debug builds): --es demo ask|speak|wrong|ready|start|paused|settings|knight|knight-speak|knight-wrong|memory-ask|memory-speak|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
@@ -123,7 +132,7 @@ class MainActivity : ComponentActivity() {
         // paused-quiz|paused-knight shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
-        val demo = intent.getStringExtra("demo")
+        val demo = demoAsked
         if (demo != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             setTurnScreenOn(true)
@@ -152,7 +161,7 @@ class MainActivity : ComponentActivity() {
         game.pause()
         // A demo screen must not stay behind: opened again from the launcher, the task would
         // show the made-up screen instead of the app (seen on the watch 02.12.2026).
-        if (intent.getStringExtra("demo") != null) finishAndRemoveTask()
+        if (demoAsked != null) finishAndRemoveTask()
         super.onStop()
     }
 
