@@ -1,5 +1,6 @@
 package org.lcarsng.blindchess.core.quiz
 
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.Square
 import kotlin.time.Duration
 
@@ -47,3 +48,14 @@ enum class SquaresOutcome {
 enum class SquareOutcome { FOUND, ALREADY_FOUND, WRONG }
 
 data class NamedSquare(val square: Square, val outcome: SquareOutcome)
+
+/**
+ * The vibration for the squares of one answer: [Pulse.WRONG] if one of them was wrong (a
+ * mistake outweighs what was found with it), else [Pulse.CORRECT] if one was new; none if all
+ * were found before or nothing was named.
+ */
+internal fun pulseOf(named: List<NamedSquare>): Pulse? = when {
+    named.any { it.outcome == SquareOutcome.WRONG } -> Pulse.WRONG
+    named.any { it.outcome == SquareOutcome.FOUND } -> Pulse.CORRECT
+    else -> null
+}

@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.speech.Language
 import kotlin.time.Duration.Companion.seconds
@@ -30,7 +31,8 @@ class MovesSessionTest {
         val speaker = FakeSpeaker()
         val listener = FakeListener(clock)
         val highscores = FakeHighscoreStore(best)
-        val session = MovesSession(quiz, speaker, listener, clock, highscores, language)
+        val haptics = FakeHaptics(speaker)
+        val session = MovesSession(quiz, speaker, listener, clock, highscores, language, haptics = haptics)
     }
 
     @Test
@@ -188,6 +190,29 @@ class MovesSessionTest {
                 "Correct: a3, b2, d2, e3. All 4 found.",
             ),
             s.speaker.spoken.take(5),
+        )
+    }
+
+    @Test
+    fun vibratesFromTheQuestionOnForNewSquaresAndWrongOnes() = runTest {
+        val s = Setup(this, rounds(1))
+        s.listener.says("d2 und e3").says("b2 h8").says("a3")
+
+        s.session.run()
+
+        val first = "Richtig: d2, e3. Noch 2."
+        val second = s.speaker.spoken[shown.size + 2] // the feedback to "b2 h8"
+        assertEquals(
+            listOf(
+                Pulse.LISTENING to question,
+                Pulse.CORRECT to question,
+                Pulse.LISTENING to first,
+                Pulse.WRONG to first,
+                Pulse.LISTENING to second,
+                Pulse.CORRECT to second,
+                Pulse.FINISHED to s.speaker.spoken[shown.size + 3],
+            ),
+            s.haptics.pulses,
         )
     }
 }

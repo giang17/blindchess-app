@@ -6,7 +6,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import org.lcarsng.blindchess.core.Clock
+import org.lcarsng.blindchess.core.Haptics
 import org.lcarsng.blindchess.core.HighscoreStore
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.speech.Candidate
 import org.lcarsng.blindchess.core.speech.Heard
 import org.lcarsng.blindchess.core.speech.Listener
@@ -80,5 +82,14 @@ class FakeHighscoreStore(var stored: Int = 0) : HighscoreStore {
 
     override suspend fun save(score: Int) {
         stored = score
+    }
+}
+
+/** Records each pulse with the text [speaker] had spoken last when it came (null before any). */
+class FakeHaptics(private val speaker: FakeSpeaker) : Haptics {
+    val pulses = mutableListOf<Pair<Pulse, String?>>()
+
+    override fun pulse(pulse: Pulse) {
+        pulses += pulse to speaker.spoken.lastOrNull()
     }
 }

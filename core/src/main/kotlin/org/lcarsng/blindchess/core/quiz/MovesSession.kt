@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.lcarsng.blindchess.core.Clock
+import org.lcarsng.blindchess.core.Haptics
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.HighscoreStore
 import org.lcarsng.blindchess.core.PlacedPiece
 import org.lcarsng.blindchess.core.Square
@@ -34,6 +36,8 @@ data class MovesResult(val quiz: MovesQuiz, val previousBest: Int, val newHighsc
  *
  * Call [run] from one coroutine at a time.
  *
+ * @param haptics vibrates when listening begins, after a right or a wrong answer and when the game
+ *   is over ([org.lcarsng.blindchess.core.Pulse])
  * @param listenTimeout 12 s as in the knight quiz: finding a square takes thought
  */
 class MovesSession(
@@ -45,13 +49,14 @@ class MovesSession(
     language: Language = Language.GERMAN,
     private val phrases: MovesPhrases = MovesPhrases.of(language),
     listenTimeout: Duration = 12.seconds,
+    private val haptics: Haptics = Haptics.NONE,
 ) {
     private val vocabulary = Vocabulary.squares(language)
     private val parser = SquareParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
     private val captioned = CaptionedSpeaker(speaker)
     private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
-    private val prompter = Prompter<SquarePress>(captioned, listener, clock, listenTimeout, mutableStage)
+    private val prompter = Prompter<SquarePress>(captioned, listener, clock, listenTimeout, mutableStage, haptics)
 
     /** The quiz as it is now, for the user interface. */
     val state: StateFlow<MovesQuiz> = mutableState.asStateFlow()
@@ -91,6 +96,7 @@ class MovesSession(
                 val asked = checkNotNull(quiz.currentQuestion)
                 val next = quiz.evaluate(ask(asked, followUp))
                 mutableState.value = next
+                next.lastVerdict?.named?.let(::pulseOf)?.let(haptics::pulse)
                 val feedback = phrases.feedback(next)
                 if (!next.isFinished && next.roundIndex == quiz.roundIndex) {
                     followUp = feedback
@@ -106,6 +112,7 @@ class MovesSession(
             val newHighscore = quiz.isNewHighscore(previousBest)
             if (newHighscore) highscores.save(quiz.score)
             mutableStage.value = Stage.Closing
+            haptics.pulse(Pulse.FINISHED)
             captioned.speak(phrases.finished(quiz, newHighscore))
             review(quiz.rules.review)
             return MovesResult(quiz, previousBest, newHighscore)

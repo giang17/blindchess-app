@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
@@ -36,7 +37,8 @@ class MemorySessionTest {
         val speaker = FakeSpeaker()
         val listener = FakeListener(clock)
         val highscores = FakeHighscoreStore(best)
-        val session = MemorySession(quiz, speaker, listener, clock, highscores)
+        val haptics = FakeHaptics(speaker)
+        val session = MemorySession(quiz, speaker, listener, clock, highscores, haptics = haptics)
     }
 
     @Test
@@ -287,6 +289,25 @@ class MemorySessionTest {
                 "Quiz finished. 25 points, including a time bonus of 20. On average 2.0 seconds per piece. New high score!",
             ),
             speaker.spoken,
+        )
+    }
+
+    @Test
+    fun vibratesFromTheFirstQuestionOnNotWhileThePiecesAreShown() = runTest {
+        val s = Setup(this, oneRound)
+        s.listener.says("e4").says("a1")
+
+        s.session.run()
+
+        assertEquals(
+            listOf(
+                Pulse.LISTENING to knightQuestion,
+                Pulse.CORRECT to knightQuestion,
+                Pulse.LISTENING to queenQuestion,
+                Pulse.WRONG to queenQuestion,
+                Pulse.FINISHED to s.speaker.spoken[shown.size + 3], // after the feedback to the queen
+            ),
+            s.haptics.pulses,
         )
     }
 }

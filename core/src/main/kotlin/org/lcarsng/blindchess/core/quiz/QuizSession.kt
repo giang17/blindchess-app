@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.lcarsng.blindchess.core.Clock
+import org.lcarsng.blindchess.core.Haptics
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.HighscoreStore
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.SquareColor
@@ -84,6 +86,9 @@ data class SessionResult(val quiz: PositionQuiz, val previousBest: Int, val newH
  * Asking, listening, buttons and the answer time are the [Prompter], shared with [KnightSession].
  *
  * Call [run] from one coroutine at a time.
+ *
+ * @param haptics vibrates when listening begins, after a right or a wrong answer and when the game
+ *   is over ([org.lcarsng.blindchess.core.Pulse])
  */
 class QuizSession(
     initial: PositionQuiz,
@@ -94,6 +99,7 @@ class QuizSession(
     private val vocabulary: Vocabulary = Vocabulary.GERMAN,
     private val phrases: Phrases = Phrases.of(vocabulary.language),
     listenTimeout: Duration = 8.seconds,
+    private val haptics: Haptics = Haptics.NONE,
 ) {
     constructor(
         initial: PositionQuiz,
@@ -102,13 +108,14 @@ class QuizSession(
         clock: Clock,
         highscores: HighscoreStore,
         language: Language,
-    ) : this(initial, speaker, listener, clock, highscores, Vocabulary.of(language))
+        haptics: Haptics = Haptics.NONE,
+    ) : this(initial, speaker, listener, clock, highscores, Vocabulary.of(language), haptics = haptics)
 
     private val parser = AnswerParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
     private val captioned = CaptionedSpeaker(speaker)
     private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
-    private val prompter = Prompter<Command>(captioned, listener, clock, listenTimeout, mutableStage)
+    private val prompter = Prompter<Command>(captioned, listener, clock, listenTimeout, mutableStage, haptics)
 
     /**
      * A button was pressed. It answers the question that is being asked right now; a press
@@ -135,6 +142,7 @@ class QuizSession(
                 val square = quiz.currentSquare ?: break
                 val next = quiz.evaluate(ask(square))
                 mutableState.value = next
+                next.lastVerdict?.outcome?.pulse?.let(haptics::pulse)
                 mutableStage.value = Stage.Feedback
                 captioned.speak(phrases.feedback(next))
             }
@@ -143,6 +151,7 @@ class QuizSession(
             val newHighscore = quiz.isNewHighscore(previousBest)
             if (newHighscore) highscores.save(quiz.score)
             mutableStage.value = Stage.Closing
+            haptics.pulse(Pulse.FINISHED)
             captioned.speak(phrases.finished(quiz, newHighscore))
             return SessionResult(quiz, previousBest, newHighscore)
         } finally {

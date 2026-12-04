@@ -108,13 +108,16 @@ class Game(
     private val speakers = mutableMapOf<Language, TtsSpeaker>()
     private val listener = ListenerByLanguage(AndroidListener(context, ElapsedRealtimeClock, trace = trace), recognizers(trace))
     private val focus = AudioFocus(context, trace = trace)
+
+    /** Vibrates when listening begins, after a right or a wrong answer and when the game is over. */
+    private val haptics = VibratorHaptics(context)
     private var job: Job? = null
 
     /** The square colour quiz. */
     val position = QuizSlot<QuizSession, SessionResult>(
         QuizKind.POSITION,
         create = { speaker, listener, highscores, language ->
-            QuizSession(PositionQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language)
+            QuizSession(PositionQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language, haptics = haptics)
         },
         run = { it.run() },
         isFinished = { it.state.value.isFinished },
@@ -124,7 +127,7 @@ class Game(
     val knight = QuizSlot<KnightSession, KnightResult>(
         QuizKind.KNIGHT,
         create = { speaker, listener, highscores, language ->
-            KnightSession(KnightQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language)
+            KnightSession(KnightQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language, haptics = haptics)
         },
         run = { it.run() },
         isFinished = { it.state.value.isFinished },
@@ -134,7 +137,7 @@ class Game(
     val memory = QuizSlot<MemorySession, MemoryResult>(
         QuizKind.MEMORY,
         create = { speaker, listener, highscores, language ->
-            MemorySession(MemoryQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language)
+            MemorySession(MemoryQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language, haptics = haptics)
         },
         run = { it.run() },
         isFinished = { it.state.value.isFinished },
@@ -144,7 +147,7 @@ class Game(
     val moves = QuizSlot<MovesSession, MovesResult>(
         QuizKind.MOVES,
         create = { speaker, listener, highscores, language ->
-            MovesSession(MovesQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language)
+            MovesSession(MovesQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language, haptics = haptics)
         },
         run = { it.run() },
         isFinished = { it.state.value.isFinished },

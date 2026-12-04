@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
@@ -34,7 +35,8 @@ class KnightSessionTest {
         val speaker = FakeSpeaker()
         val listener = FakeListener(clock)
         val highscores = FakeHighscoreStore(best)
-        val session = KnightSession(quiz, speaker, listener, clock, highscores)
+        val haptics = FakeHaptics(speaker)
+        val session = KnightSession(quiz, speaker, listener, clock, highscores, haptics = haptics)
     }
 
     @Test
@@ -348,5 +350,40 @@ class KnightSessionTest {
         assertEquals(Stage.Closing, s.session.stage.value)
         job.join()
         assertEquals(Stage.Idle, s.session.stage.value)
+    }
+
+    @Test
+    fun vibratesForANewSquareAndForAWrongOneButNotForOneFoundBefore() = runTest {
+        val s = Setup(this, oneKnight)
+        s.listener.says("b3").says("b3").says("d4").says("c2")
+
+        s.session.run()
+
+        assertEquals(
+            listOf(
+                Pulse.LISTENING to question,
+                Pulse.CORRECT to question,
+                Pulse.LISTENING to "Richtig: b3. Noch 1.",
+                Pulse.LISTENING to "Schon gefunden: b3. Noch 1.",
+                Pulse.WRONG to "Schon gefunden: b3. Noch 1.",
+                Pulse.LISTENING to "Falsch: d4. Noch 1.",
+                Pulse.CORRECT to "Falsch: d4. Noch 1.",
+                Pulse.FINISHED to "Richtig: c2. Alle 2 gefunden.",
+            ),
+            s.haptics.pulses,
+        )
+    }
+
+    @Test
+    fun aWrongSquareOutweighsANewOneInTheSameAnswer() = runTest {
+        val s = Setup(this, oneKnight)
+        s.listener.says("b3 und d4").says("c2")
+
+        s.session.run()
+
+        assertEquals(
+            listOf(Pulse.LISTENING, Pulse.WRONG, Pulse.LISTENING, Pulse.CORRECT, Pulse.FINISHED),
+            s.haptics.pulses.map { it.first },
+        )
     }
 }

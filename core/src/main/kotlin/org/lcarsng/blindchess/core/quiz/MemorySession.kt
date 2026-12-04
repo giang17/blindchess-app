@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.lcarsng.blindchess.core.Clock
+import org.lcarsng.blindchess.core.Haptics
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.HighscoreStore
 import org.lcarsng.blindchess.core.PlacedPiece
 import org.lcarsng.blindchess.core.Square
@@ -34,6 +36,9 @@ data class MemoryResult(val quiz: MemoryQuiz, val previousBest: Int, val newHigh
  * while asking asks the same piece again.
  *
  * Call [run] from one coroutine at a time.
+ *
+ * @param haptics vibrates when listening begins, after a right or a wrong answer and when the game
+ *   is over ([org.lcarsng.blindchess.core.Pulse])
  */
 class MemorySession(
     initial: MemoryQuiz,
@@ -44,13 +49,14 @@ class MemorySession(
     language: Language = Language.GERMAN,
     private val phrases: MemoryPhrases = MemoryPhrases.of(language),
     listenTimeout: Duration = 8.seconds,
+    private val haptics: Haptics = Haptics.NONE,
 ) {
     private val vocabulary = Vocabulary.squares(language)
     private val parser = SquareParser(vocabulary)
     private val mutableState = MutableStateFlow(initial)
     private val captioned = CaptionedSpeaker(speaker)
     private val mutableStage = MutableStateFlow<Stage>(Stage.Idle)
-    private val prompter = Prompter<SquarePress>(captioned, listener, clock, listenTimeout, mutableStage)
+    private val prompter = Prompter<SquarePress>(captioned, listener, clock, listenTimeout, mutableStage, haptics)
 
     /** The quiz as it is now, for the user interface. */
     val state: StateFlow<MemoryQuiz> = mutableState.asStateFlow()
@@ -85,6 +91,7 @@ class MemorySession(
                 val asked = checkNotNull(quiz.currentQuestion)
                 val next = quiz.evaluate(ask(asked))
                 mutableState.value = next
+                next.lastVerdict?.outcome?.pulse?.let(haptics::pulse)
                 mutableStage.value = Stage.Feedback
                 captioned.speak(phrases.feedback(next))
             }
@@ -93,6 +100,7 @@ class MemorySession(
             val newHighscore = quiz.isNewHighscore(previousBest)
             if (newHighscore) highscores.save(quiz.score)
             mutableStage.value = Stage.Closing
+            haptics.pulse(Pulse.FINISHED)
             captioned.speak(phrases.finished(quiz, newHighscore))
             return MemoryResult(quiz, previousBest, newHighscore)
         } finally {

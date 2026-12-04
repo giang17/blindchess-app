@@ -1,5 +1,6 @@
 package org.lcarsng.blindchess.core.quiz
 
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.SquareColor
 import kotlin.time.Duration
@@ -33,6 +34,14 @@ enum class Outcome {
 
     /** True if the square is done and the quiz moves on to the next one. */
     val isFinal: Boolean get() = this == CORRECT || this == WRONG || this == SKIPPED
+
+    /** The vibration for this outcome: only a right or a wrong answer has one. */
+    val pulse: Pulse?
+        get() = when (this) {
+            CORRECT -> Pulse.CORRECT
+            WRONG -> Pulse.WRONG
+            else -> null
+        }
 }
 
 /** Why a square was skipped. */

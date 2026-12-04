@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.SquareColor
 import org.lcarsng.blindchess.core.speech.Command
@@ -36,7 +37,8 @@ class QuizSessionTest {
         val speaker = FakeSpeaker()
         val listener = FakeListener(clock)
         val highscores = FakeHighscoreStore(best)
-        val session = QuizSession(quiz, speaker, listener, clock, highscores)
+        val haptics = FakeHaptics(speaker)
+        val session = QuizSession(quiz, speaker, listener, clock, highscores, haptics = haptics)
     }
 
     @Test
@@ -513,5 +515,54 @@ class QuizSessionTest {
         job.cancel()
         runCurrent()
         assertEquals(Stage.Idle, s.session.stage.value)
+    }
+
+    @Test
+    fun vibratesWhenListeningBeginsAfterARightOrWrongAnswerAndAtTheEnd() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(rounds = 1, squaresPerRound = 2), Random(1)))
+        val (first, second) = s.quiz.squares
+        s.listener.says(word(first)).says(wrongWord(second))
+
+        s.session.run()
+
+        val q1 = de.question(first)
+        val q2 = de.question(second)
+        assertEquals(
+            listOf(
+                Pulse.LISTENING to q1,
+                Pulse.CORRECT to q1,
+                Pulse.LISTENING to q2,
+                Pulse.WRONG to q2,
+                Pulse.FINISHED to s.speaker.spoken[3], // after the feedback to the second answer
+            ),
+            s.haptics.pulses,
+        )
+    }
+
+    @Test
+    fun noAnswerAsksAgainWithoutAVibrationOfItsOwn() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(rounds = 1, squaresPerRound = 1), Random(1)))
+        s.listener.silent().says("Preis").says(word(s.quiz.squares[0]))
+
+        s.session.run()
+
+        assertEquals(
+            listOf(Pulse.LISTENING, Pulse.LISTENING, Pulse.LISTENING, Pulse.CORRECT, Pulse.FINISHED),
+            s.haptics.pulses.map { it.first },
+        )
+    }
+
+    @Test
+    fun aButtonWhileTheQuestionIsSpokenGivesNoListeningPulse() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(), Random(12)))
+
+        val job = launch { s.session.run() }
+        advanceTimeBy(1_000)
+        runCurrent()
+        s.session.press(command(s.quiz.squares[0]))
+        runCurrent()
+
+        assertEquals(listOf(Pulse.CORRECT to null), s.haptics.pulses)
+        job.cancel()
     }
 }

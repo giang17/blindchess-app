@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The game vibrates at its moments (VibratorHaptics.kt); a normal permission. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application>
         <!-- The highscore of the other device (phone or watch), over the Data Layer. -->
         <service

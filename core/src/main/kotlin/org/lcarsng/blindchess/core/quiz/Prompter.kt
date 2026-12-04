@@ -6,6 +6,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.selects.select
 import org.lcarsng.blindchess.core.Clock
+import org.lcarsng.blindchess.core.Haptics
+import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Heard
@@ -52,6 +54,9 @@ internal sealed interface SquarePress {
  *
  * [stage] is written here while asking; the session owns it and writes the other stages.
  *
+ * When listening begins, [haptics] gives a [Pulse.LISTENING]: the player feels that it is their
+ * turn without looking at the screen.
+ *
  * @param B what a button press carries (a [org.lcarsng.blindchess.core.speech.Command], a square)
  */
 internal class Prompter<B>(
@@ -60,6 +65,7 @@ internal class Prompter<B>(
     private val clock: Clock,
     private val listenTimeout: Duration,
     private val stage: MutableStateFlow<Stage>,
+    private val haptics: Haptics,
 ) {
     /** The latest press that no question has taken yet. */
     private val buttons = Channel<B>(Channel.CONFLATED)
@@ -105,6 +111,7 @@ internal class Prompter<B>(
                 askedAt = clock.nowMillis().also {
                     stage.value = Stage.Listening(square, it, listenTimeout)
                 }
+                haptics.pulse(Pulse.LISTENING)
                 listener.listen(vocabulary, listenTimeout)
             }
             val first = select {
