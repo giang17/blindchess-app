@@ -30,9 +30,10 @@ enum class ReachPiece(
 
     /**
      * Bishop quiz (user 13.12.2026): 6 of its 7 to 13 squares, which ones the player likes. The
-     * others are shown, not said: up to 7 squares would take too long.
+     * others are shown, not said: up to 7 squares would take too long. They stay 10 s (user
+     * 13.12.2026 after playing: 3 s were too short to take them in).
      */
-    BISHOP(PieceKind.BISHOP, QuizKind.BISHOP, toFind = 6, review = 3.seconds);
+    BISHOP(PieceKind.BISHOP, QuizKind.BISHOP, toFind = 6, review = 10.seconds);
 
     /** The rules of its quiz: those of the knight quiz for both. */
     val rules: QuizRules get() = QuizRules.KNIGHT

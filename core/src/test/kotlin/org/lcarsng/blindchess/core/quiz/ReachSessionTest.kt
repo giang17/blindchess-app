@@ -399,17 +399,20 @@ class ReachSessionTest {
         val a1 = sq("a1")
 
         // question 0-2, listening 2-5.5, feedback 5.5-7.5, listening 7.5-11, feedback 11-13,
-        // review 13-16, end 16-18
+        // review 13-23, end 23-25
         val job = launch { s.session.run() }
         advanceTimeBy(12_000)
         runCurrent()
         assertEquals(Stage.Feedback, s.session.stage.value)
         advanceTimeBy(2_000)
         runCurrent()
-        assertEquals(Stage.Review(sinceMillis = 13_000, pause = 3.seconds), s.session.stage.value)
+        assertEquals(Stage.Review(sinceMillis = 13_000, pause = 10.seconds), s.session.stage.value)
         assertEquals(sqs(a1), listOf(s.session.state.value.lastVerdict!!.square))
         assertEquals(listOf(sq("h8")), s.session.state.value.lastVerdict!!.missed)
-        advanceTimeBy(3_000)
+        advanceTimeBy(8_000)
+        runCurrent()
+        assertTrue(s.session.stage.value is Stage.Review)
+        advanceTimeBy(2_000)
         runCurrent()
         assertEquals(Stage.Closing, s.session.stage.value)
         job.join()
