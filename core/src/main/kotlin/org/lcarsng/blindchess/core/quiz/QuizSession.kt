@@ -37,7 +37,7 @@ sealed interface Stage {
 
     /**
      * The feedback to the last reply is being spoken; see [PositionQuiz.lastVerdict] or
-     * [KnightQuiz.lastVerdict]. In the knight quiz, while the position is not done, the player
+     * [ReachQuiz.lastVerdict]. In the reach quiz, while the position is not done, the player
      * may answer during it (a tap stops it) and listening follows it.
      */
     data object Feedback : Stage
@@ -58,8 +58,9 @@ sealed interface Stage {
     ) : Stage
 
     /**
-     * Moves quiz: the feedback that ended a question, or the result of the game, has been said;
-     * the board with the verdict stays on screen from [sinceMillis] ([Clock] time) for [pause].
+     * Moves and bishop quiz: the feedback that ended a question, or the result of the game (moves
+     * quiz), has been said; the board with the verdict stays on screen from [sinceMillis]
+     * ([Clock] time) for [pause].
      */
     data class Review(val sinceMillis: Long, val pause: Duration) : Stage
 }
@@ -83,7 +84,7 @@ data class SessionResult(val quiz: PositionQuiz, val previousBest: Int, val newH
  * also while it is still being spoken, and stops speaking and listening. A [Listener] that
  * never returns ([org.lcarsng.blindchess.core.speech.NoListener]) makes a game by buttons only.
  *
- * Asking, listening, buttons and the answer time are the [Prompter], shared with [KnightSession].
+ * Asking, listening, buttons and the answer time are the [Prompter], shared with [ReachSession].
  *
  * Call [run] from one coroutine at a time.
  *

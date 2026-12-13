@@ -19,8 +19,8 @@ import org.lcarsng.blindchess.core.PieceColor
 import org.lcarsng.blindchess.core.PieceKind
 
 /**
- * The symbol of a quiz: a white and a black square, a knight, a queen for the memory quiz, a rook
- * for the moves quiz.
+ * The symbol of a quiz: a white and a black square, a knight, a bishop, a queen for the memory
+ * quiz, a rook for the moves quiz.
  * The pieces are the drawings of [PieceGlyph] in one colour, as a silhouette.
  */
 @Composable
@@ -33,6 +33,7 @@ fun QuizSymbol(kind: QuizKind, size: Dp, color: Color) {
             drawRect(color, Offset(0f, 0f), this.size, style = Stroke((size.value / 18f).coerceIn(1.5f, 3f).dp.toPx()))
         }
         QuizKind.KNIGHT -> Silhouette(PieceKind.KNIGHT, size, color)
+        QuizKind.BISHOP -> Silhouette(PieceKind.BISHOP, size, color)
         QuizKind.MEMORY -> Silhouette(PieceKind.QUEEN, size, color)
         QuizKind.MOVES -> Silhouette(PieceKind.ROOK, size, color)
     }

@@ -20,23 +20,23 @@ import org.lcarsng.blindchess.core.speech.NoListener
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-class KnightSessionTest {
+class ReachSessionTest {
 
     private fun sq(name: String) = Square.parse(name)!!
 
     /** One position: the knight on a1 reaches b3 and c2. */
-    private val oneKnight = KnightQuiz.withKnights(listOf(sq("a1")), QuizRules.KNIGHT.copy(rounds = 1, squaresPerRound = 1))
+    private val oneKnight = ReachQuiz.withSquares(ReachPiece.KNIGHT, listOf(sq("a1")), QuizRules.KNIGHT.copy(rounds = 1, squaresPerRound = 1))
 
     private val question = "Springer auf a1. Nenne alle Felder, die er erreicht."
 
     /** Speaker 2 s per text; listener answers 2 s after the text, result 1.5 s later. */
-    private class Setup(scope: TestScope, val quiz: KnightQuiz, best: Int = 0) {
+    private class Setup(scope: TestScope, val quiz: ReachQuiz, best: Int = 0) {
         val clock = scope.virtualClock()
         val speaker = FakeSpeaker()
         val listener = FakeListener(clock)
         val highscores = FakeHighscoreStore(best)
         val haptics = FakeHaptics(speaker)
-        val session = KnightSession(quiz, speaker, listener, clock, highscores, haptics = haptics)
+        val session = ReachSession(quiz, speaker, listener, clock, highscores, haptics = haptics)
     }
 
     @Test
@@ -156,7 +156,7 @@ class KnightSessionTest {
     @Test
     fun threeMistakesInTheGameEndIt() = runTest {
         val knights = listOf("a1", "h8", "b1").map(::sq)
-        val quiz = KnightQuiz.withKnights(knights, QuizRules.KNIGHT.copy(rounds = 1))
+        val quiz = ReachQuiz.withSquares(ReachPiece.KNIGHT, knights, QuizRules.KNIGHT.copy(rounds = 1))
         val s = Setup(this, quiz, best = 500)
         s.listener.says("a2").says("b3 c2").says("h7 g6 f7").says("b2")
 
@@ -165,7 +165,7 @@ class KnightSessionTest {
         assertTrue(result.quiz.endedByMistakes)
         assertFalse(result.newHighscore)
         assertEquals(500, s.highscores.stored)
-        assertEquals(sq("b1"), result.quiz.knights[result.quiz.position])
+        assertEquals(sq("b1"), result.quiz.squares[result.quiz.position])
         assertEquals(
             listOf(
                 question,
@@ -184,7 +184,7 @@ class KnightSessionTest {
     @Test
     fun aFullGameWithRounds() = runTest {
         val knights = listOf("a1", "h8", "b1", "a8", "h1", "g1", "b8", "a2", "e4").map(::sq)
-        val s = Setup(this, KnightQuiz.withKnights(knights))
+        val s = Setup(this, ReachQuiz.withSquares(ReachPiece.KNIGHT, knights))
         // every square on its own, the time bonus tier below 3 s
         knights.forEach { k -> k.knightMoves().forEach { s.listener.says("$it") } }
 
@@ -227,7 +227,7 @@ class KnightSessionTest {
         val clock = virtualClock()
         val speaker = FakeSpeaker()
         val listener = FakeListener(clock).says("bee three").says("skip")
-        val session = KnightSession(oneKnight, speaker, listener, clock, FakeHighscoreStore(), Language.ENGLISH)
+        val session = ReachSession(oneKnight, speaker, listener, clock, FakeHighscoreStore(), Language.ENGLISH)
 
         session.run()
 
@@ -247,7 +247,7 @@ class KnightSessionTest {
     @Test
     fun tapsAnswerLikeSpokenSquares() = runTest {
         val speaker = FakeSpeaker()
-        val session = KnightSession(oneKnight, speaker, NoListener, virtualClock(), FakeHighscoreStore())
+        val session = ReachSession(oneKnight, speaker, NoListener, virtualClock(), FakeHighscoreStore())
 
         // question 0-2 s, listening from 2 s; tap at 3 s; the feedback starts at 3 s
         val job = launch { session.run() }
@@ -265,7 +265,7 @@ class KnightSessionTest {
         runCurrent()
 
         val state = session.state.value
-        assertTrue(state.lastVerdict!!.allFound)
+        assertTrue(state.lastVerdict!!.solved)
         assertEquals(500.milliseconds, state.lastVerdict.responseTime)
         assertFalse("Richtig: b3. Noch 1." in speaker.spoken)
         assertEquals(750.milliseconds, state.averageAnswerTime)
@@ -278,7 +278,7 @@ class KnightSessionTest {
     @Test
     fun skipAndRepeatButtons() = runTest {
         val speaker = FakeSpeaker()
-        val session = KnightSession(oneKnight, speaker, NoListener, virtualClock(), FakeHighscoreStore())
+        val session = ReachSession(oneKnight, speaker, NoListener, virtualClock(), FakeHighscoreStore())
 
         val job = launch { session.run() }
         advanceTimeBy(3_000)
@@ -297,9 +297,9 @@ class KnightSessionTest {
     @Test
     fun aTapDuringTheFeedbackOfASolvedPositionDoesNotAnswerTheNext() = runTest {
         val knights = listOf("a1", "h8").map(::sq)
-        val quiz = KnightQuiz.withKnights(knights, QuizRules.KNIGHT.copy(rounds = 1, squaresPerRound = 2))
+        val quiz = ReachQuiz.withSquares(ReachPiece.KNIGHT, knights, QuizRules.KNIGHT.copy(rounds = 1, squaresPerRound = 2))
         val speaker = FakeSpeaker()
-        val session = KnightSession(quiz, speaker, NoListener, virtualClock(), FakeHighscoreStore())
+        val session = ReachSession(quiz, speaker, NoListener, virtualClock(), FakeHighscoreStore())
 
         val job = launch { session.run() }
         advanceTimeBy(3_000)
@@ -386,4 +386,74 @@ class KnightSessionTest {
             s.haptics.pulses.map { it.first },
         )
     }
+
+    // --- Bishop ------------------------------------------------------------------------------
+
+    /** One position: the bishop on a1 reaches b2 to h8. */
+    private val oneBishop = ReachQuiz.withSquares(ReachPiece.BISHOP, listOf(sq("a1")), QuizRules.KNIGHT.copy(rounds = 1, squaresPerRound = 1))
+
+    @Test
+    fun aBishopPositionEndsAfterSixSquaresAndStaysOnScreen() = runTest {
+        val s = Setup(this, oneBishop)
+        s.listener.says("b2 c3 d4").says("e5 f6 g7 h8")
+        val a1 = sq("a1")
+
+        // question 0-2, listening 2-5.5, feedback 5.5-7.5, listening 7.5-11, feedback 11-13,
+        // review 13-16, end 16-18
+        val job = launch { s.session.run() }
+        advanceTimeBy(12_000)
+        runCurrent()
+        assertEquals(Stage.Feedback, s.session.stage.value)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(Stage.Review(sinceMillis = 13_000, pause = 3.seconds), s.session.stage.value)
+        assertEquals(sqs(a1), listOf(s.session.state.value.lastVerdict!!.square))
+        assertEquals(listOf(sq("h8")), s.session.state.value.lastVerdict!!.missed)
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertEquals(Stage.Closing, s.session.stage.value)
+        job.join()
+
+        assertEquals(
+            listOf(
+                "Läufer auf a1. Nenne 6 Felder, die er erreicht.",
+                "Richtig: b2, c3, d4. Noch 3.",
+                "Richtig: e5, f6, g7. 6 gefunden.",
+                "Quiz beendet. 120 Punkte, davon 30 Zeitbonus. Im Schnitt 2,0 Sekunden je Antwort. Neuer Highscore!",
+            ),
+            s.speaker.spoken,
+        )
+    }
+
+    /** Plays [s] to the end and returns the stages it went through. */
+    private suspend fun TestScope.stagesOf(s: Setup): List<Stage> {
+        val stages = mutableListOf<Stage>()
+        val watch = launch { s.session.stage.collect { stages += it } }
+        s.session.run()
+        runCurrent()
+        watch.cancel()
+        return stages
+    }
+
+    @Test
+    fun aSkippedBishopIsReviewedButAGameLostInAPositionIsNot() = runTest {
+        val skipped = Setup(this, oneBishop)
+        skipped.listener.says("b2").says("weiter")
+        assertEquals(1, stagesOf(skipped).count { it is Stage.Review })
+        assertEquals("Übersprungen. 5 fehlten noch.", skipped.speaker.spoken[2])
+
+        val lost = Setup(this, oneBishop)
+        lost.listener.says("a2 a3 a4")
+        assertTrue(stagesOf(lost).none { it is Stage.Review })
+        assertTrue(lost.session.state.value.endedByMistakes)
+    }
+
+    @Test
+    fun theKnightHasNoReview() = runTest {
+        val s = Setup(this, oneKnight)
+        s.listener.says("b3 c2")
+        assertTrue(stagesOf(s).none { it is Stage.Review })
+    }
+
+    private fun sqs(vararg squares: Square) = squares.toList()
 }

@@ -42,9 +42,9 @@ What both apps need goes into `shared`; the apps themselves only hold layouts.
 
 ## Adding a quiz
 
-Look at an existing quiz, e.g. the knight quiz: rules in `core/…/quiz/KnightQuiz.kt`, spoken texts
-per language in `KnightPhrases.kt`, the flow in `KnightSession.kt`, tests in
-`core/src/test/…/quiz/`. The screens follow in `shared` (`KnightView.kt`) and in both apps.
+Look at an existing quiz, e.g. the knight and bishop quiz: rules in `core/…/quiz/ReachQuiz.kt`,
+spoken texts per language in `ReachPhrases.kt`, the flow in `ReachSession.kt`, tests in
+`core/src/test/…/quiz/`. The screens follow in `shared` (`ReachView.kt`) and in both apps.
 
 ## Translations
 

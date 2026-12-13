@@ -12,7 +12,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-class KnightQuizTest {
+class ReachQuizTest {
 
     private fun sq(name: String) = Square.parse(name)!!
     private fun sqs(vararg names: String) = names.map(::sq)
@@ -21,13 +21,13 @@ class KnightQuizTest {
     private val corners = sqs("a1", "h8", "b1", "a1", "h8", "b1", "a1", "h8", "b1")
 
     private fun quiz(knights: List<Square> = corners, rules: QuizRules = QuizRules.KNIGHT) =
-        KnightQuiz.withKnights(knights, rules)
+        ReachQuiz.withSquares(ReachPiece.KNIGHT, knights, rules)
 
-    private fun KnightQuiz.say(vararg names: String, time: Duration = 3.seconds) =
+    private fun ReachQuiz.say(vararg names: String, time: Duration = 3.seconds) =
         evaluate(SquaresReply.Squares(sqs(*names), time))
 
     /** Names all targets of the current knight, one answer each. */
-    private fun KnightQuiz.solve(time: Duration = 3.seconds) =
+    private fun ReachQuiz.solve(time: Duration = 3.seconds) =
         targets.fold(this) { q, t -> q.evaluate(SquaresReply.Squares(listOf(t), time)) }
 
     @Test
@@ -43,16 +43,16 @@ class KnightQuizTest {
 
     @Test
     fun startDrawsDistinctKnightsFromTheInjectedRandom() {
-        val a = KnightQuiz.start(QuizRules.KNIGHT, Random(7))
-        assertEquals(a, KnightQuiz.start(QuizRules.KNIGHT, Random(7)))
-        assertEquals(9, a.knights.size)
-        assertEquals(9, a.knights.toSet().size)
-        assertEquals(a.knights[0], a.currentKnight)
-        assertThrows(IllegalArgumentException::class.java) { KnightQuiz.withKnights(sqs("a1")) }
+        val a = ReachQuiz.start(ReachPiece.KNIGHT, QuizRules.KNIGHT, Random(7))
+        assertEquals(a, ReachQuiz.start(ReachPiece.KNIGHT, QuizRules.KNIGHT, Random(7)))
+        assertEquals(9, a.squares.size)
+        assertEquals(9, a.squares.toSet().size)
+        assertEquals(a.squares[0], a.currentSquare)
+        assertThrows(IllegalArgumentException::class.java) { ReachQuiz.withSquares(ReachPiece.KNIGHT, sqs("a1")) }
     }
 
     @Test
-    fun rulesOfTheKnightQuiz() {
+    fun rulesOfTheReachQuiz() {
         val rules = QuizRules.KNIGHT
         assertEquals(3, rules.rounds)
         assertEquals(3, rules.squaresPerRound)
@@ -76,10 +76,10 @@ class KnightQuizTest {
 
         val q2 = q1.say("c2")
         val v2 = q2.lastVerdict!!
-        assertTrue(v2.allFound)
+        assertTrue(v2.solved)
         assertTrue(v2.positionDone)
         assertEquals(1, q2.position)
-        assertEquals(sq("h8"), q2.currentKnight)
+        assertEquals(sq("h8"), q2.currentSquare)
         assertEquals(emptySet<Square>(), q2.found)
         assertEquals(30, q2.points)
         assertEquals(2, q2.foundTotal)
@@ -97,7 +97,7 @@ class KnightQuizTest {
         assertEquals(3, again.mistakes)
         assertTrue(again.endedByMistakes)
         assertTrue(again.isFinished)
-        assertNull(again.currentKnight)
+        assertNull(again.currentSquare)
     }
 
     @Test
@@ -183,7 +183,7 @@ class KnightQuizTest {
         val q1 = quiz().evaluate(SquaresReply.Failed)
         assertEquals(SquaresOutcome.LISTEN_FAILED, q1.lastVerdict!!.outcome)
         assertEquals(2, q1.lastVerdict!!.attemptsLeft)
-        assertEquals("Ich konnte nicht zuhören.", GermanKnightPhrases.feedback(q1))
+        assertEquals("Ich konnte nicht zuhören.", GermanReachPhrases.feedback(q1))
         val q3 = q1.evaluate(SquaresReply.Failed).evaluate(SquaresReply.Failed)
         assertEquals(SkipReason.LISTEN_FAILED, q3.lastVerdict!!.skipReason)
     }
@@ -250,4 +250,101 @@ class KnightQuizTest {
         val lost = quiz().say("a2", "a3", "a4")
         assertThrows(IllegalStateException::class.java) { lost.evaluate(SquaresReply.Skip) }
     }
+
+    // --- Bishop: 6 of its squares ------------------------------------------------------------
+
+    // a1: b2 c3 d4 e5 f6 g7 h8 (7 targets); d4: 13; h1: a8..g2 (7)
+    private val bishops = sqs("a1", "d4", "h1", "a1", "d4", "h1", "a1", "d4", "h1")
+
+    private fun bishop(squares: List<Square> = bishops) = ReachQuiz.withSquares(ReachPiece.BISHOP, squares)
+
+    @Test
+    fun bishopMoves() {
+        val bishop = ReachPiece.BISHOP
+        assertEquals(sqs("b2", "c3", "d4", "e5", "f6", "g7", "h8"), bishop.targets(sq("a1")))
+        assertEquals(13, bishop.targets(sq("d4")).size)
+        // every square reaches 7 to 13 squares, 560 moves in all: a position always asks for 6
+        assertEquals(560, Square.all.sumOf { bishop.targets(it).size })
+        assertTrue(Square.all.all { bishop.targets(it).size in 7..13 })
+        assertTrue(Square.all.all { bishop.required(bishop.targets(it).size) == 6 })
+        // the knight asks for all, as before
+        assertTrue(Square.all.all { ReachPiece.KNIGHT.targets(it) == it.knightMoves() })
+        assertEquals(8, ReachPiece.KNIGHT.required(8))
+    }
+
+    @Test
+    fun aBishopPositionIsSolvedBySixSquares() {
+        val q1 = bishop().say("b2", "c3", "d4", "e5", "f6")
+        val v1 = q1.lastVerdict!!
+        assertFalse(v1.solved)
+        assertEquals(1, v1.left)
+        assertEquals(6, q1.required)
+        assertEquals(0, q1.position)
+        assertEquals("Richtig: b2, c3, d4, e5, f6. Noch 1.", GermanReachPhrases.feedback(q1))
+
+        // the 7th square in the same answer is not evaluated, not even when it is wrong
+        val q2 = q1.say("g7", "a2")
+        val v2 = q2.lastVerdict!!
+        assertTrue(v2.solved)
+        assertTrue(v2.positionDone)
+        assertEquals(sqs("g7"), v2.named.map { it.square })
+        assertEquals(sqs("h8"), v2.missed)
+        assertEquals(0, q2.mistakes)
+        assertEquals(90, q2.points)
+        assertEquals(1, q2.position)
+        assertEquals(sq("d4"), q2.currentSquare)
+        assertEquals("Richtig: g7. 6 gefunden.", GermanReachPhrases.feedback(q2))
+        assertEquals("Correct: g7. 6 found.", EnglishReachPhrases.feedback(q2))
+    }
+
+    @Test
+    fun aBishopQuestionAsksForSix() {
+        val q = bishop()
+        assertEquals("Läufer auf a1. Nenne 6 Felder, die er erreicht.", GermanReachPhrases.question(q))
+        assertEquals("Bishop on a1. Name 6 squares it reaches.", EnglishReachPhrases.question(q))
+        val started = q.say("c3", "e5")
+        assertEquals("Läufer auf a1. Gefunden: c3, e5. Noch 4.", GermanReachPhrases.question(started))
+        assertEquals("Läufer auf d4.", GermanReachPhrases.question(q.solveSix()))
+    }
+
+    @Test
+    fun aSkippedBishopSaysHowManyWereMissingNotWhich() {
+        val q = bishop().say("b2", "c3").evaluate(SquaresReply.Skip)
+        val v = q.lastVerdict!!
+        assertEquals(4, v.left)
+        assertEquals(5, v.missed.size)
+        assertEquals("Übersprungen. 4 fehlten noch.", GermanReachPhrases.feedback(q))
+        assertEquals("Skipped. 4 were still missing.", EnglishReachPhrases.feedback(q))
+        val one = bishop().say("b2", "c3", "d4", "e5", "f6").evaluate(SquaresReply.Skip)
+        assertEquals("Übersprungen. 1 fehlte noch.", GermanReachPhrases.feedback(one))
+        assertEquals("Skipped. 1 was still missing.", EnglishReachPhrases.feedback(one))
+        val timedOut = bishop().evaluate(SquaresReply.Silence).evaluate(SquaresReply.Silence).evaluate(SquaresReply.Silence)
+        assertEquals("Zeit abgelaufen. 6 fehlten noch.", GermanReachPhrases.feedback(timedOut))
+        val unheard = bishop().evaluate(SquaresReply.Failed).evaluate(SquaresReply.Failed).evaluate(SquaresReply.Failed)
+        assertEquals("Ich überspringe den Läufer auf a1. 6 fehlten noch.", GermanReachPhrases.feedback(unheard))
+        assertEquals("Skipping the bishop on a1. 6 were still missing.", EnglishReachPhrases.feedback(unheard))
+    }
+
+    @Test
+    fun aPerfectBishopGame() {
+        var q = bishop()
+        repeat(9) { q = q.solveSix(time = 2500.milliseconds) }
+        assertTrue(q.isFinished)
+        assertEquals(54, q.foundTotal)
+        assertEquals(810, q.points)
+        assertEquals(840, q.score)
+        assertEquals("Quiz beendet. 840 Punkte, davon 30 Zeitbonus. Im Schnitt 2,5 Sekunden je Antwort.", GermanReachPhrases.finished(q, false))
+    }
+
+    @Test
+    fun startDrawsBishopSquares() {
+        val q = ReachQuiz.start(ReachPiece.BISHOP, random = Random(7))
+        assertEquals(ReachPiece.BISHOP, q.piece)
+        assertEquals(QuizRules.KNIGHT, q.rules)
+        assertEquals(9, q.squares.toSet().size)
+    }
+
+    /** Names the first 6 targets of the current bishop, one answer each. */
+    private fun ReachQuiz.solveSix(time: Duration = 3.seconds) =
+        targets.take(6).fold(this) { q, t -> q.evaluate(SquaresReply.Squares(listOf(t), time)) }
 }

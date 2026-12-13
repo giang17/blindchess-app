@@ -1,5 +1,6 @@
 package org.lcarsng.blindchess.shared
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +52,8 @@ fun startPage(game: Game, listen: Boolean): StartPage {
     val positionResult by game.position.result.collectAsState()
     val knightQuiz = game.knight.session.collectAsState().value?.state?.collectAsState()?.value
     val knightResult by game.knight.result.collectAsState()
+    val bishopQuiz = game.bishop.session.collectAsState().value?.state?.collectAsState()?.value
+    val bishopResult by game.bishop.result.collectAsState()
     val memoryQuiz = game.memory.session.collectAsState().value?.state?.collectAsState()?.value
     val memoryResult by game.memory.result.collectAsState()
     val movesQuiz = game.moves.session.collectAsState().value?.state?.collectAsState()?.value
@@ -70,6 +73,13 @@ fun startPage(game: Game, listen: Boolean): StartPage {
         resumable = knightQuiz != null && !knightQuiz.isFinished,
         end = endView(knightQuiz, knightResult),
     )
+    val bishop = QuizEntry(
+        QuizKind.BISHOP, stringResource(R.string.quiz_bishop), highscores[QuizKind.BISHOP],
+        note = lastGame(bishopQuiz, bishopResult),
+        noteTone = if (bishopResult?.newHighscore == true) Tone.GOOD else Tone.NEUTRAL,
+        resumable = bishopQuiz != null && !bishopQuiz.isFinished,
+        end = endView(bishopQuiz, bishopResult),
+    )
     val memory = QuizEntry(
         QuizKind.MEMORY, stringResource(R.string.quiz_memory), highscores[QuizKind.MEMORY],
         note = lastGame(memoryQuiz, memoryResult),
@@ -85,8 +95,18 @@ fun startPage(game: Game, listen: Boolean): StartPage {
         end = endView(movesQuiz, movesResult),
     )
     return StartPage(
-        entries = listOf(position, knight, memory, moves).sortedBy { if (it.kind == last) 0 else 1 },
+        entries = listOf(position, knight, bishop, memory, moves).sortedBy { if (it.kind == last) 0 else 1 },
         listen = listen,
         problem = problem?.let { stringResource(R.string.voice_error, it) },
     )
+}
+
+/** The name of [kind], as on the start page and the tile. */
+@StringRes
+fun quizName(kind: QuizKind): Int = when (kind) {
+    QuizKind.POSITION -> R.string.quiz_square_colour
+    QuizKind.KNIGHT -> R.string.quiz_knight
+    QuizKind.BISHOP -> R.string.quiz_bishop
+    QuizKind.MEMORY -> R.string.quiz_memory
+    QuizKind.MOVES -> R.string.quiz_moves
 }

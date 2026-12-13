@@ -12,8 +12,8 @@ import org.lcarsng.blindchess.core.quiz.Phrases
 import org.lcarsng.blindchess.core.speech.Language
 
 /**
- * What is spoken, as text in the line under the square, knight or piece: the question while the
- * player answers, the feedback, the round, the result. It takes the place of the short message
+ * What is spoken, as text in the line under the square, knight, bishop or piece: the question
+ * while the player answers, the feedback, the round, the result. It takes the place of the short message
  * in capitals (user 03.12.2026: variant A of the matrix 2026-12-03_handy-text-varianten.png in the
  * documentation repository; rejected: B, a box of its own above the buttons, and C, one under the
  * figures). Written as spoken, in the colour of the verdict, [lines] lines high so the screen
@@ -36,6 +36,8 @@ class DemoCaptions(private val language: Language = Settings().languageFor()) {
     val wrong = said("Falsch, e4 ist weiß. Runde 2 geschafft, 20 Punkte.", "Wrong, e4 is white. Round 2 done, 20 points.")
     val knight = said("Springer auf e4. Gefunden: c3, d6 und f2. Noch 5.", "Knight on e4. Found: c3, d6 and f2. 5 left.")
     val knightWrong = said("Falsch: b1. Noch 5.", "Wrong: b1. 5 left.")
+    val bishop = said("Läufer auf c1. Gefunden: d2, e3 und b2. Noch 3.", "Bishop on c1. Found: d2, e3 and b2. 3 to go.")
+    val bishopDone = said("Richtig: h6. 6 gefunden.", "Correct: h6. 6 found.")
 
     /** The announcement of the last of [MemoryDemo.pieces] shown. */
     fun memoryShown(count: Int) = MemoryPhrases.of(language).announce(MemoryDemo.pieces[count - 1])

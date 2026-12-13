@@ -5,7 +5,7 @@ import org.lcarsng.blindchess.core.Square
 import kotlin.time.Duration
 
 /**
- * What the player gave in a quiz that asks for several squares (knight and moves quiz), after the
+ * What the player gave in a quiz that asks for several squares (reach and moves quiz), after the
  * speech was parsed (or a tap).
  */
 sealed interface SquaresReply {
@@ -32,9 +32,9 @@ sealed interface SquaresReply {
     data object Failed : SquaresReply
 }
 
-/** Result of one reply in the knight or moves quiz. */
+/** Result of one reply in the reach or moves quiz. */
 enum class SquaresOutcome {
-    /** Squares were named; see [KnightVerdict.named] or [MovesVerdict.named]. */
+    /** Squares were named; see [ReachVerdict.named] or [MovesVerdict.named]. */
     ANSWERED,
     NOT_UNDERSTOOD,
     NO_ANSWER,

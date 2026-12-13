@@ -122,7 +122,7 @@ data class MovesLayout(val pieces: List<PlacedPiece>, val askedIndex: Int) {
 /**
  * Verdict on one reply in the moves quiz, with the question as it was after the reply (also
  * when the reply finished it), so the feedback can name what was found and what was missed.
- * Like [KnightVerdict], for the piece [asked] instead of a knight.
+ * Like [ReachVerdict], for the piece [asked] instead of a knight.
  *
  * @property placed all pieces of the question, in the order they were shown: once the question
  *   is done the screen shows them again
@@ -154,7 +154,7 @@ data class MovesVerdict(
 
 /**
  * State of the moves quiz ("White bishop c1 ... Where can the white bishop on c1 move?") as an
- * immutable value, like [MemoryQuiz] and [KnightQuiz].
+ * immutable value, like [MemoryQuiz] and [ReachQuiz].
  *
  * A round is one layout: first its pieces are shown (the session announces them; [afterShowing]
  * marks that done), then one of them is asked. The player names squares, as many at a time as

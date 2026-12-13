@@ -67,6 +67,8 @@ data class QuizRules(
          * The time bonus is new (user 02.12.2026). PROVISIONAL tiers (3/4/5 s, 30/20/10): the
          * average time per answer from the end of the spoken text to the first sound; to be set
          * after measuring how long players take to name a knight square.
+         *
+         * The bishop quiz plays by the same rules (user 13.12.2026), 6 squares per position.
          */
         val KNIGHT = QuizRules(
             pointsCorrect = 15,

@@ -8,6 +8,7 @@
     <string name="voice_error">Speech is not available: %1$s</string>
     <string name="quiz_square_colour">Square colour</string>
     <string name="quiz_knight">Knight</string>
+    <string name="quiz_bishop">Bishop</string>
     <string name="quiz_memory">Pieces</string>
     <string name="quiz_moves">Moves</string>
     <!-- Memory quiz: the round is introduced, then each piece shown; the square of the piece asked. -->

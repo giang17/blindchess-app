@@ -8,8 +8,11 @@ enum class QuizKind(val id: String) {
     /** Square colour: [PositionQuiz], played by [QuizSession]. */
     POSITION("position"),
 
-    /** Knight: [KnightQuiz], played by [KnightSession]. */
+    /** Knight: [ReachQuiz] of [ReachPiece.KNIGHT], played by [ReachSession]. */
     KNIGHT("knight"),
+
+    /** Bishop: [ReachQuiz] of [ReachPiece.BISHOP], played by [ReachSession]. */
+    BISHOP("bishop"),
 
     /** Memory of pieces: [MemoryQuiz], played by [MemorySession]. */
     MEMORY("memory"),

@@ -12,9 +12,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.core.HighscoreStore
 import org.lcarsng.blindchess.core.Square
-import org.lcarsng.blindchess.core.quiz.KnightQuiz
-import org.lcarsng.blindchess.core.quiz.KnightResult
-import org.lcarsng.blindchess.core.quiz.KnightSession
 import org.lcarsng.blindchess.core.quiz.MemoryQuiz
 import org.lcarsng.blindchess.core.quiz.MemoryResult
 import org.lcarsng.blindchess.core.quiz.MemorySession
@@ -24,6 +21,10 @@ import org.lcarsng.blindchess.core.quiz.MovesSession
 import org.lcarsng.blindchess.core.quiz.PositionQuiz
 import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.core.quiz.QuizSession
+import org.lcarsng.blindchess.core.quiz.ReachPiece
+import org.lcarsng.blindchess.core.quiz.ReachQuiz
+import org.lcarsng.blindchess.core.quiz.ReachResult
+import org.lcarsng.blindchess.core.quiz.ReachSession
 import org.lcarsng.blindchess.core.quiz.SessionResult
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
@@ -78,7 +79,7 @@ class QuizSlot<S : Any, R : Any> internal constructor(
  *
  * @param recognizers listeners per language that replace the system recognizer (the watch:
  *   Vosk for German); called once with the trace flag of the build. They get the vocabulary of
- *   the quiz with each listening: colours and commands, or the squares of the knight, memory and moves quizzes.
+ *   the quiz with each listening: colours and commands, or the squares of the knight, bishop, memory and moves quizzes.
  */
 class Game(
     private val context: Context,
@@ -124,10 +125,15 @@ class Game(
     )
 
     /** The knight quiz. */
-    val knight = QuizSlot<KnightSession, KnightResult>(
-        QuizKind.KNIGHT,
+    val knight = reach(ReachPiece.KNIGHT)
+
+    /** The bishop quiz. */
+    val bishop = reach(ReachPiece.BISHOP)
+
+    private fun reach(piece: ReachPiece) = QuizSlot<ReachSession, ReachResult>(
+        piece.quiz,
         create = { speaker, listener, highscores, language ->
-            KnightSession(KnightQuiz.start(), speaker, listener, ElapsedRealtimeClock, highscores, language, haptics = haptics)
+            ReachSession(ReachQuiz.start(piece), speaker, listener, ElapsedRealtimeClock, highscores, language, haptics = haptics)
         },
         run = { it.run() },
         isFinished = { it.state.value.isFinished },
@@ -157,6 +163,7 @@ class Game(
     fun slot(kind: QuizKind): QuizSlot<*, *> = when (kind) {
         QuizKind.POSITION -> position
         QuizKind.KNIGHT -> knight
+        QuizKind.BISHOP -> bishop
         QuizKind.MEMORY -> memory
         QuizKind.MOVES -> moves
     }
@@ -286,16 +293,18 @@ class Game(
         when (active.value) {
             QuizKind.POSITION -> position.session.value?.press(command)
             QuizKind.KNIGHT -> knight.session.value?.press(command)
+            QuizKind.BISHOP -> bishop.session.value?.press(command)
             QuizKind.MEMORY -> memory.session.value?.press(command)
             QuizKind.MOVES -> moves.session.value?.press(command)
             null -> Unit
         }
     }
 
-    /** A square tapped on the board of the knight, memory or moves quiz: an answer like a spoken square. */
+    /** A square tapped on the board of the knight, bishop, memory or moves quiz: an answer like a spoken square. */
     fun tap(square: Square) {
         when (active.value) {
             QuizKind.KNIGHT -> knight.session.value?.tap(square)
+            QuizKind.BISHOP -> bishop.session.value?.tap(square)
             QuizKind.MEMORY -> memory.session.value?.tap(square)
             QuizKind.MOVES -> moves.session.value?.tap(square)
             else -> Unit

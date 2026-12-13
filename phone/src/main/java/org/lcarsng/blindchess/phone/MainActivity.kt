@@ -30,8 +30,10 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.core.quiz.QuizKind
+import org.lcarsng.blindchess.core.quiz.ReachPiece
+import org.lcarsng.blindchess.core.quiz.ReachSession
 import org.lcarsng.blindchess.core.speech.Command
-import org.lcarsng.blindchess.phone.ui.KnightScreen
+import org.lcarsng.blindchess.phone.ui.ReachScreen
 import org.lcarsng.blindchess.phone.ui.MemoryScreen
 import org.lcarsng.blindchess.phone.ui.MovesScreen
 import org.lcarsng.blindchess.phone.ui.Paused
@@ -40,8 +42,6 @@ import org.lcarsng.blindchess.phone.ui.StartScreen
 import org.lcarsng.blindchess.shared.DemoCaptions
 import org.lcarsng.blindchess.shared.EndView
 import org.lcarsng.blindchess.shared.Game
-import org.lcarsng.blindchess.shared.KnightActions
-import org.lcarsng.blindchess.shared.KnightView
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.MemoryActions
 import org.lcarsng.blindchess.shared.MemoryDemo
@@ -54,13 +54,15 @@ import org.lcarsng.blindchess.shared.Phase
 import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizColors
 import org.lcarsng.blindchess.shared.QuizEntry
+import org.lcarsng.blindchess.shared.ReachActions
+import org.lcarsng.blindchess.shared.ReachView
+import org.lcarsng.blindchess.shared.reachView
 import org.lcarsng.blindchess.shared.QuizView
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Settings
 import org.lcarsng.blindchess.shared.StartPage
 import org.lcarsng.blindchess.shared.StartPageActions
 import org.lcarsng.blindchess.shared.Tone
-import org.lcarsng.blindchess.shared.knightView
 import org.lcarsng.blindchess.shared.quizView
 import org.lcarsng.blindchess.shared.startPage
 
@@ -99,7 +101,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Design comparisons and screenshots (debug builds): --es demo ask|wrong|ready|paused|end|best|over|
-        // knight|knight-wrong|knight-ready|paused-quiz|paused-knight|
+        // knight|knight-wrong|knight-ready|paused-quiz|paused-knight|bishop|bishop-review|bishop-ready|
         // memory|memory-5|memory-ask|memory-wrong|memory-ready|paused-memory|
         // moves|moves-ask|moves-done|moves-ready|paused-moves shows a screen with made-up content,
         // without sound; also while the phone is locked.
@@ -155,6 +157,7 @@ class MainActivity : ComponentActivity() {
 
         val position = game.position.session.collectAsState().value
         val knight = game.knight.session.collectAsState().value
+        val bishop = game.bishop.session.collectAsState().value
         val memory = game.memory.session.collectAsState().value
         val moves = game.moves.session.collectAsState().value
         val problem by game.problem.collectAsState()
@@ -185,21 +188,8 @@ class MainActivity : ComponentActivity() {
                     paused(quiz.points),
                 )
             }
-            QuizKind.KNIGHT if knight != null -> {
-                val quiz by knight.state.collectAsState()
-                val stage by knight.stage.collectAsState()
-                val caption by knight.caption.collectAsState()
-                KnightScreen(
-                    knightView(quiz, stage, caption),
-                    KnightActions(
-                        tap = game::tap,
-                        repeat = { game.press(Command.REPEAT) },
-                        skip = { game.press(Command.SKIP) },
-                        pause = game::pause,
-                    ),
-                    paused(quiz.points),
-                )
-            }
+            QuizKind.KNIGHT if knight != null -> ReachGame(game, knight) { paused(it) }
+            QuizKind.BISHOP if bishop != null -> ReachGame(game, bishop) { paused(it) }
             QuizKind.MEMORY if memory != null -> {
                 val quiz by memory.state.collectAsState()
                 val stage by memory.stage.collectAsState()
@@ -266,6 +256,7 @@ private fun Themed(palette: String? = null, content: @Composable () -> Unit) {
 private fun DemoScreen(demo: String) {
     val colour = QuizEntry(QuizKind.POSITION, stringResource(R.string.quiz_square_colour), 105)
     val knight = QuizEntry(QuizKind.KNIGHT, stringResource(R.string.quiz_knight), 0)
+    val bishopEntry = QuizEntry(QuizKind.BISHOP, stringResource(R.string.quiz_bishop), 0)
     val memoryEntry = QuizEntry(QuizKind.MEMORY, stringResource(R.string.quiz_memory), 0)
     val movesEntry = QuizEntry(QuizKind.MOVES, stringResource(R.string.quiz_moves), 0)
     val ends = mapOf(
@@ -283,11 +274,15 @@ private fun DemoScreen(demo: String) {
         phase = Phase.LISTENING, listenLeft = 0.62f,
         caption = said.ask,
     )
-    val knightView = KnightView(
-        knight = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
-        found = listOf("c3", "d6", "f2"), wrong = emptyList(), targets = 8,
-        phase = Phase.LISTENING, tone = Tone.GOOD, listenLeft = 0.62f,
+    val knightView = ReachView(
+        piece = ReachPiece.KNIGHT, square = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
+        found = listOf("c3", "d6", "f2"), wrong = emptyList(),
+        phase = Phase.LISTENING, tone = Tone.GOOD, timeLeft = 0.62f,
         caption = said.knight,
+    )
+    // The bishop on c1 reaches a3, b2, d2, e3, f4, g5 and h6.
+    val bishopView = knightView.copy(
+        piece = ReachPiece.BISHOP, square = "c1", found = listOf("b2", "d2", "e3"), caption = said.bishop,
     )
     when (demo) {
         "wrong" -> QuizScreen(
@@ -320,18 +315,43 @@ private fun DemoScreen(demo: String) {
         "paused-moves" -> MovesScreen(MovesDemo.asking().copy(phase = Phase.SPEAKING, timeLeft = 1f), paused = Paused(75))
         "paused" -> StartScreen(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight, memoryEntry)))
         "knight-ready" -> StartScreen(StartPage(listOf(knight, colour, memoryEntry)))
-        "knight" -> KnightScreen(knightView)
+        "knight" -> ReachScreen(knightView)
         "paused-quiz" -> QuizScreen(square.copy(phase = Phase.SPEAKING, listenLeft = 1f), paused = Paused(25))
-        "paused-knight" -> KnightScreen(
-            knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL, listenLeft = 1f),
+        "paused-knight" -> ReachScreen(
+            knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL, timeLeft = 1f),
             paused = Paused(45),
         )
-        "knight-wrong" -> KnightScreen(
+        "knight-wrong" -> ReachScreen(
             knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
-                listenLeft = 1f,
+                timeLeft = 1f,
                 caption = said.knightWrong),
+        )
+        "bishop-ready" -> StartScreen(StartPage(listOf(bishopEntry, colour, knight, memoryEntry, movesEntry)))
+        "bishop" -> ReachScreen(bishopView)
+        "bishop-review" -> ReachScreen(
+            bishopView.copy(
+                points = 135, found = listOf("b2", "d2", "e3", "f4", "g5", "h6"), rest = listOf("a3"),
+                phase = Phase.FEEDBACK, timeLeft = 0.6f, caption = said.bishopDone, looking = true,
+            ),
         )
         else -> QuizScreen(square)
     }
 }
 
+/** The knight or bishop quiz of [session], with "resume" in the middle while [paused] gives one. */
+@Composable
+private fun ReachGame(game: Game, session: ReachSession, paused: (points: Int) -> Paused?) {
+    val quiz by session.state.collectAsState()
+    val stage by session.stage.collectAsState()
+    val caption by session.caption.collectAsState()
+    ReachScreen(
+        reachView(quiz, stage, caption),
+        ReachActions(
+            tap = game::tap,
+            repeat = { game.press(Command.REPEAT) },
+            skip = { game.press(Command.SKIP) },
+            pause = game::pause,
+        ),
+        paused(quiz.points),
+    )
+}

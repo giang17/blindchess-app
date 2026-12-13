@@ -25,7 +25,7 @@ data class MovesResult(val quiz: MovesQuiz, val previousBest: Int, val newHighsc
 /**
  * Plays the moves quiz by voice and taps: each round shows its pieces as [MemorySession] does
  * ([Stage.Showing] with one more piece visible, then a pause on the [Clock]), then asks one of
- * them as [KnightSession] asks a knight: the feedback to an answer within a question is spoken
+ * them as [ReachSession] asks a knight: the feedback to an answer within a question is spoken
  * as [Stage.Feedback] and listening follows at once; "repeat" asks again with the squares found
  * so far; once the question is done, its feedback is spoken on its own, its board stays for
  * [MovesRules.review] ([Stage.Review], also after the result of the game) and the next round

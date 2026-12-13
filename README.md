@@ -11,8 +11,8 @@
 </p>
 
 A blindfold chess trainer for **Wear OS** and **Android**. The app asks out loud, you answer out
-loud: the colour of a square, where a knight can jump, where the pieces stood, where a piece can
-move. Training for the board in your head, on a walk, with your eyes closed, without looking at a
+loud: the colour of a square, where a knight can jump, where a bishop can go, where the pieces
+stood, where a piece can move. Training for the board in your head, on a walk, with your eyes closed, without looking at a
 screen. Answers by button or tap work as well. No account and no internet permission.
 
 <table>
@@ -41,6 +41,7 @@ screen. Answers by button or tap work as well. No account and no internet permis
 |---|---|---|
 | **Square colour** | “What colour is the square e4?” | “white” or “black” |
 | **Knight** | “Knight on e4.” | every square the knight can jump to, one by one |
+| **Bishop** | “Bishop on c1.” | 6 squares the bishop can reach, any 6 of its 7 to 13 |
 | **Pieces** | a few pieces and their squares, one after the other | the square of the piece it asks for |
 | **Moves** | a few pieces and their squares | every square a named piece can move to |
 

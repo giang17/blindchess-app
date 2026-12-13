@@ -35,8 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.shared.CaptionLine
-import org.lcarsng.blindchess.shared.KnightActions
-import org.lcarsng.blindchess.shared.KnightView
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.MemoryActions
@@ -46,6 +44,8 @@ import org.lcarsng.blindchess.shared.MovesView
 import org.lcarsng.blindchess.shared.PieceGlyph
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
+import org.lcarsng.blindchess.shared.ReachActions
+import org.lcarsng.blindchess.shared.ReachView
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -134,16 +134,16 @@ internal fun BoxWithConstraintsScope.MemoryTapInput(view: MemoryView, actions: M
     }
 
 /**
- * The knight quiz by taps: "♞ e4" in the middle, under it what is said (the squares found so
- * far, the feedback) or the file picked.
+ * The knight and bishop quiz by taps: "♞ e4" in the middle, under it what is said (the squares
+ * found so far, the feedback) or the file picked.
  */
 @Composable
-internal fun BoxWithConstraintsScope.KnightTapInput(view: KnightView, actions: KnightActions, d: Dp, firstStep: Int? = null) {
+internal fun BoxWithConstraintsScope.ReachTapInput(view: ReachView, actions: ReachActions, d: Dp, firstStep: Int? = null) {
     val colors = LocalQuizColors.current
-    FileRankPicker(d, Triple(view.knight, view.found.size, view.wrong.size), actions.tap, firstStep) { file, back ->
+    FileRankPicker(d, Triple(view.square, view.found.size, view.wrong.size), actions.tap, firstStep) { file, back ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            BasicText("♞", style = TextStyle(fontSize = 20.sp, color = colors.accent, lineHeight = 20.sp))
-            Label(view.knight, 24.sp, weight = FontWeight.SemiBold)
+            BasicText(view.symbol, style = TextStyle(fontSize = 20.sp, color = colors.accent, lineHeight = 20.sp))
+            Label(view.square, 24.sp, weight = FontWeight.SemiBold)
         }
         if (file != null) {
             Label("${'a' + file}?", 24.sp, colors.accent, weight = FontWeight.SemiBold)

@@ -48,6 +48,7 @@ import org.lcarsng.blindchess.core.quiz.QuizKind
 import org.lcarsng.blindchess.shared.LastQuizStore
 import org.lcarsng.blindchess.shared.QuizColors
 import org.lcarsng.blindchess.shared.StoredHighscores
+import org.lcarsng.blindchess.shared.quizName
 
 /**
  * The tile: the highscore small on top and a large start, like the start screen of the app (user
@@ -65,12 +66,7 @@ class QuizTile : GlanceWearWidget() {
         val kind = LastQuizStore(context).quiz()
         val best = StoredHighscores(context).all()[kind]
         val colors = Colors.of(context)
-        val name = when (kind) {
-            QuizKind.POSITION -> org.lcarsng.blindchess.shared.R.string.quiz_square_colour
-            QuizKind.KNIGHT -> org.lcarsng.blindchess.shared.R.string.quiz_knight
-            QuizKind.MEMORY -> org.lcarsng.blindchess.shared.R.string.quiz_memory
-            QuizKind.MOVES -> org.lcarsng.blindchess.shared.R.string.quiz_moves
-        }
+        val name = quizName(kind)
         val texts = Texts(
             highscore = context.getString(org.lcarsng.blindchess.shared.R.string.highscore).uppercase(),
             start = context.getString(org.lcarsng.blindchess.shared.R.string.start).uppercase(),

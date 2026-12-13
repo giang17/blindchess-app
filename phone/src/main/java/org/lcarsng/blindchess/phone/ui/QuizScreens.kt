@@ -311,10 +311,10 @@ private fun QuizBar(entry: QuizEntry, onClick: () -> Unit) {
     }
 }
 
-/** The knight as a chess symbol (a font with chess figures, not Antonio). */
+/** A piece as a chess symbol, "♞" ([org.lcarsng.blindchess.shared.pieceSymbol]; a font with chess figures, not Antonio). */
 @Composable
-internal fun KnightGlyph(size: TextUnit, color: Color) =
-    BasicText("\u265E", style = TextStyle(fontSize = size, color = color, lineHeight = size))
+internal fun PieceSymbol(symbol: String, size: TextUnit, color: Color) =
+    BasicText(symbol, style = TextStyle(fontSize = size, color = color, lineHeight = size))
 
 /**
  * After a game: the score large, above it how the game ended (and a new highscore), below it the

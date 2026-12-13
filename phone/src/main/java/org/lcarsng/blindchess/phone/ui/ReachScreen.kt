@@ -2,6 +2,7 @@ package org.lcarsng.blindchess.phone.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,29 +26,33 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.lcarsng.blindchess.core.Piece
+import org.lcarsng.blindchess.core.PieceColor
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.shared.squareFill
 import org.lcarsng.blindchess.shared.CaptionLine
 import org.lcarsng.blindchess.shared.Group
-import org.lcarsng.blindchess.shared.KnightActions
-import org.lcarsng.blindchess.shared.KnightView
 import org.lcarsng.blindchess.shared.Label
 import org.lcarsng.blindchess.shared.LocalQuizColors
+import org.lcarsng.blindchess.shared.PieceGlyph
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.R
+import org.lcarsng.blindchess.shared.ReachActions
+import org.lcarsng.blindchess.shared.ReachView
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.WidePill
 
-// The knight quiz on the phone: a board to tap without the knight on it, the square spoken and
-// written, found squares green, wrong ones red (user 02.12.2026: variant B of the matrix
-// 2026-12-02_handy-springer-varianten.png in the documentation repository).
+// The knight and bishop quiz on the phone: a board to tap without the piece on it, the square
+// spoken and written, found squares green, wrong ones red (user 02.12.2026: variant B of the
+// matrix 2026-12-02_handy-springer-varianten.png in the documentation repository). Once a bishop
+// position is done its board stays a moment with the piece and the squares not named, framed.
 
 @Composable
-fun KnightScreen(view: KnightView, actions: KnightActions = KnightActions(), paused: Paused? = null) = Screen(
+fun ReachScreen(view: ReachView, actions: ReachActions = ReachActions(), paused: Paused? = null) = Screen(
     across = { side ->
         PausableBoard(view, actions, paused, Modifier.size(side))
         Side {
-            TopBar(stringResource(R.string.quiz_knight)) { TopRight(paused, actions.pause) }
+            TopBar(stringResource(view.name)) { TopRight(paused, actions.pause) }
             Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
             Heading(view)
             Spacer(Modifier.weight(1f))
@@ -55,7 +60,7 @@ fun KnightScreen(view: KnightView, actions: KnightActions = KnightActions(), pau
         }
     },
 ) {
-    TopBar(stringResource(R.string.quiz_knight)) { TopRight(paused, actions.pause) }
+    TopBar(stringResource(view.name)) { TopRight(paused, actions.pause) }
     Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
     Heading(view)
     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -66,21 +71,21 @@ fun KnightScreen(view: KnightView, actions: KnightActions = KnightActions(), pau
 
 /** The board; a large "resume" in its place while paused. */
 @Composable
-private fun PausableBoard(view: KnightView, actions: KnightActions, paused: Paused?, modifier: Modifier) {
+private fun PausableBoard(view: ReachView, actions: ReachActions, paused: Paused?, modifier: Modifier) {
     if (paused != null) ResumeArea(paused, modifier.aspectRatio(1f)) else Board(view, actions.tap, modifier)
 }
 
 @Composable
-private fun Buttons(actions: KnightActions) {
+private fun Buttons(actions: ReachActions) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WidePill(stringResource(R.string.repeat).uppercase(), Modifier.weight(1f), height = 60.dp, size = 26.sp, onClick = actions.repeat)
         WidePill(stringResource(R.string.skip).uppercase(), Modifier.weight(1f), height = 60.dp, size = 26.sp, onClick = actions.skip)
     }
 }
 
-/** "♞ e4" with the message under it; the listening time as a bar. */
+/** "♞ e4" with the message under it; the listening time (or the time the board stays) as a bar. */
 @Composable
-private fun Heading(view: KnightView) {
+private fun Heading(view: ReachView) {
     val colors = LocalQuizColors.current
     val bar = when (view.tone) {
         Tone.GOOD -> colors.good
@@ -90,22 +95,26 @@ private fun Heading(view: KnightView) {
     Group(Modifier.fillMaxWidth(), pad = 8.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KnightGlyph(58.sp, colors.accent)
-                Label(view.knight, 72.sp, weight = FontWeight.SemiBold)
+                PieceSymbol(view.symbol, 58.sp, colors.accent)
+                Label(view.square, 72.sp, weight = FontWeight.SemiBold)
             }
             CaptionLine(view.caption, view.tone, 22.sp)
             Canvas(Modifier.fillMaxWidth().height(8.dp).padding(top = 4.dp)) {
                 val y = size.height / 2
                 drawLine(colors.line, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
-                drawLine(bar, Offset(0f, y), Offset(size.width * view.listenLeft, y), size.height, StrokeCap.Round)
+                drawLine(bar, Offset(0f, y), Offset(size.width * view.timeLeft, y), size.height, StrokeCap.Round)
             }
         }
     }
 }
 
-/** A board with coordinates, without the knight; found squares green, wrong ones red. */
+/**
+ * A board with coordinates, without the piece; found squares green, wrong ones red. While the
+ * board of a done position stays ([ReachView.looking]), the piece on its square framed and the
+ * squares not named framed in the accent colour.
+ */
 @Composable
-private fun Board(view: KnightView, tap: (Square) -> Unit, modifier: Modifier = Modifier) {
+private fun Board(view: ReachView, tap: (Square) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalQuizColors.current
     val onMark = if (colors.light) Color.White else Color.Black
     Column(modifier.aspectRatio(1f)) {
@@ -119,16 +128,28 @@ private fun Board(view: KnightView, tap: (Square) -> Unit, modifier: Modifier = 
                     val name = square.toString()
                     val found = name in view.found
                     val wrong = name in view.wrong
+                    val rest = name in view.rest
+                    val piece = view.looking && name == view.square
                     val fill = when {
                         found -> colors.good
                         wrong -> colors.bad
                         else -> colors.squareFill(square)
                     }
+                    val frame = when {
+                        rest -> Modifier.border(3.dp, colors.accent)
+                        piece -> Modifier.border(3.dp, colors.text)
+                        else -> Modifier
+                    }
                     Box(
-                        Modifier.weight(1f).fillMaxSize().background(fill).clickable(role = Role.Button) { tap(square) },
+                        Modifier.weight(1f).fillMaxSize().background(fill).then(frame)
+                            .clickable(role = Role.Button) { tap(square) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (found || wrong) Label(name, 15.sp, onMark, weight = FontWeight.SemiBold)
+                        when {
+                            piece -> PieceGlyph(Piece(PieceColor.WHITE, view.piece.kind), Modifier.fillMaxSize())
+                            found || wrong -> Label(name, 15.sp, onMark, weight = FontWeight.SemiBold)
+                            rest -> Label(name, 15.sp, colors.accent, weight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }

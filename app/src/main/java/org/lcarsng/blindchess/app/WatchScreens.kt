@@ -3,8 +3,6 @@ package org.lcarsng.blindchess.app
 import androidx.compose.foundation.Canvas
 import org.lcarsng.blindchess.shared.StartPageActions
 import org.lcarsng.blindchess.shared.StartPage
-import org.lcarsng.blindchess.shared.KnightView
-import org.lcarsng.blindchess.shared.KnightActions
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.background
@@ -43,6 +41,8 @@ import org.lcarsng.blindchess.shared.LocalQuizColors
 import org.lcarsng.blindchess.shared.Pill
 import org.lcarsng.blindchess.shared.QuizActions
 import org.lcarsng.blindchess.shared.QuizView
+import org.lcarsng.blindchess.shared.ReachActions
+import org.lcarsng.blindchess.shared.ReachView
 import org.lcarsng.blindchess.shared.R
 import org.lcarsng.blindchess.shared.Tone
 import org.lcarsng.blindchess.shared.withTap
@@ -147,16 +147,17 @@ fun WatchSettings(listen: Boolean, setListen: (Boolean) -> Unit = {}) = Watch {
     }
 }
 
-// --- The knight quiz: like the square colour quiz -- ring, the knight's square large, the
-// squares found so far as text, two buttons (user 02.12.2026: variant A of the matrix
+// --- The knight and bishop quiz: like the square colour quiz -- ring, the piece's square large,
+// the squares found so far as text, two buttons (user 02.12.2026: variant A of the matrix
 // 2026-12-02_uhr-springer-varianten.png in the documentation repository). What is spoken lies on
 // the veil as in the square colour quiz, the middle fades out under it (user 04.12.2026); the
-// game by taps keeps its text in the middle of the dial ------------------------------------------
+// game by taps keeps its text in the middle of the dial. Once a bishop position is done, the
+// squares not named stand under the ones found while the ring runs down --------------------------
 
 @Composable
-fun WatchKnight(
-    view: KnightView,
-    actions: KnightActions = KnightActions(),
+fun WatchReach(
+    view: ReachView,
+    actions: ReachActions = ReachActions(),
     paused: WatchPaused? = null,
     byTaps: Boolean = false,
     firstStep: Int? = null,
@@ -174,16 +175,17 @@ fun WatchKnight(
         val arc = Size(size.width - w, size.height - w)
         drawArc(colors.line, 0f, 360f, false, Offset(w / 2, w / 2), arc, style = Stroke(w))
         if (paused == null) {
-            drawArc(ring, -90f, 360f * view.listenLeft, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
+            drawArc(ring, -90f, 360f * view.timeLeft, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
         }
     }
     if (byTaps && paused == null) {
         // A game by buttons only: the squares by taps, there is no voice to name them.
-        KnightTapInput(view, actions, d, firstStep)
+        ReachTapInput(view, actions, d, firstStep)
         return@Watch
     }
-    // The veil lets taps through: the buttons work under it, a tap on the middle pauses.
-    val veiled = paused == null && veiled(view.phase)
+    // The veil lets taps through: the buttons work under it, a tap on the middle pauses. While
+    // the board of a done position stays nothing is said: no veil.
+    val veiled = paused == null && veiled(view.phase) && !view.looking
     if (paused != null) {
         Label(status.uppercase(), 12.sp, colors.dim, modifier = Modifier.align(BiasAlignment(0f, -0.66f)))
         ResumeCircle(paused, d * 0.4f, Modifier.align(BiasAlignment(0f, -0.04f)))
@@ -201,10 +203,13 @@ fun WatchKnight(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        BasicText("\u265E", style = TextStyle(fontSize = 40.sp, color = colors.accent, lineHeight = 40.sp))
-                        Label(view.knight, 56.sp, weight = FontWeight.SemiBold)
+                        BasicText(view.symbol, style = TextStyle(fontSize = 40.sp, color = colors.accent, lineHeight = 40.sp))
+                        Label(view.square, 56.sp, weight = FontWeight.SemiBold)
                     }
                     Label(view.found.joinToString("  ").uppercase(), 15.sp, colors.text, modifier = Modifier.width(d * 0.76f))
+                    if (view.rest.isNotEmpty()) {
+                        Label(view.rest.joinToString("  ").uppercase(), 15.sp, colors.accent, modifier = Modifier.width(d * 0.76f))
+                    }
                 }
             },
             buttons = {

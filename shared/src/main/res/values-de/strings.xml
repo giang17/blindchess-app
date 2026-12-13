@@ -8,6 +8,7 @@
     <string name="voice_error">Sprache ist nicht verfügbar: %1$s</string>
     <string name="quiz_square_colour">Feldfarbe</string>
     <string name="quiz_knight">Springer</string>
+    <string name="quiz_bishop">Läufer</string>
     <string name="quiz_memory">Figuren</string>
     <string name="quiz_moves">Züge</string>
     <!-- Merkquiz: die Runde wird angesagt, dann jede Figur gezeigt; das Feld der gefragten Figur. -->

@@ -40,6 +40,8 @@ import org.lcarsng.blindchess.core.PieceKind
 import org.lcarsng.blindchess.core.quiz.Highscores
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.quiz.QuizKind
+import org.lcarsng.blindchess.core.quiz.ReachPiece
+import org.lcarsng.blindchess.core.quiz.ReachSession
 import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.shared.DemoCaptions
@@ -58,12 +60,12 @@ import org.lcarsng.blindchess.vosk.VOSK_MODEL_DE
 import org.lcarsng.blindchess.vosk.VoskListener
 import org.lcarsng.blindchess.vosk.VoskModel
 import org.lcarsng.blindchess.shared.quizView
-import org.lcarsng.blindchess.shared.KnightActions
-import org.lcarsng.blindchess.shared.KnightView
 import org.lcarsng.blindchess.shared.QuizEntry
+import org.lcarsng.blindchess.shared.ReachActions
+import org.lcarsng.blindchess.shared.ReachView
+import org.lcarsng.blindchess.shared.reachView
 import org.lcarsng.blindchess.shared.StartPage
 import org.lcarsng.blindchess.shared.StartPageActions
-import org.lcarsng.blindchess.shared.knightView
 import org.lcarsng.blindchess.shared.MemoryActions
 import org.lcarsng.blindchess.shared.MemoryDemo
 import org.lcarsng.blindchess.shared.memoryView
@@ -129,7 +131,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Screenshots (debug builds): --es demo ask|speak|wrong|ready|start|paused|settings|knight|knight-speak|knight-wrong|memory-ask|memory-speak|memory-wrong|memory-ready|paused-memory|memory-3 (1..5 pieces)|memory-black|memory-ask-king|memory-ask-rook|
         // moves|moves-memorize|moves-ask|moves-speak|moves-done|moves-review|moves-over|moves-ready|paused-moves|
-        // paused-quiz|paused-knight shows a screen with made-up
+        // bishop|bishop-review|bishop-ready|paused-quiz|paused-knight shows a screen with made-up
         // content, without sound. They need adb, and adb to a watch needs Wi-Fi and a screen
         // that stays on.
         val demo = demoAsked
@@ -197,6 +199,7 @@ class MainActivity : ComponentActivity() {
 
         val position = game.position.session.collectAsState().value
         val knight = game.knight.session.collectAsState().value
+        val bishop = game.bishop.session.collectAsState().value
         val memory = game.memory.session.collectAsState().value
         val moves = game.moves.session.collectAsState().value
         val problem by game.problem.collectAsState()
@@ -234,17 +237,8 @@ class MainActivity : ComponentActivity() {
                     paused(quiz.points),
                 )
             }
-            (active ?: pausedKind) == QuizKind.KNIGHT && knight != null -> {
-                val quiz by knight.state.collectAsState()
-                val stage by knight.stage.collectAsState()
-                val caption by knight.caption.collectAsState()
-                WatchKnight(
-                    knightView(quiz, stage, caption),
-                    KnightActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
-                    paused(quiz.points),
-                    byTaps = !chosen.listen,
-                )
-            }
+            (active ?: pausedKind) == QuizKind.KNIGHT && knight != null -> ReachGame(game, knight, !chosen.listen) { paused(it) }
+            (active ?: pausedKind) == QuizKind.BISHOP && bishop != null -> ReachGame(game, bishop, !chosen.listen) { paused(it) }
             (active ?: pausedKind) == QuizKind.MEMORY && memory != null -> {
                 val quiz by memory.state.collectAsState()
                 val stage by memory.stage.collectAsState()
@@ -300,6 +294,7 @@ private fun Themed(content: @Composable () -> Unit) {
 private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null) {
     val colour = QuizEntry(QuizKind.POSITION, stringResource(R.string.quiz_square_colour), 105)
     val knight = QuizEntry(QuizKind.KNIGHT, stringResource(R.string.quiz_knight), 0)
+    val bishopEntry = QuizEntry(QuizKind.BISHOP, stringResource(R.string.quiz_bishop), 0)
     val memoryEntry = QuizEntry(QuizKind.MEMORY, stringResource(R.string.quiz_memory), 0)
     val movesEntry = QuizEntry(QuizKind.MOVES, stringResource(R.string.quiz_moves), 0)
     val said = DemoCaptions()
@@ -308,11 +303,15 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
         phase = Phase.LISTENING, listenLeft = 0.62f,
         caption = said.ask,
     )
-    val knightView = KnightView(
-        knight = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
-        found = listOf("c3", "d6", "f2"), wrong = emptyList(), targets = 8,
-        phase = Phase.LISTENING, tone = Tone.GOOD, listenLeft = 0.62f,
+    val knightView = ReachView(
+        piece = ReachPiece.KNIGHT, square = "e4", round = 2, rounds = 3, points = 45, mistakes = 1, maxMistakes = 3,
+        found = listOf("c3", "d6", "f2"), wrong = emptyList(),
+        phase = Phase.LISTENING, tone = Tone.GOOD, timeLeft = 0.62f,
         caption = said.knight,
+    )
+    // The bishop on c1 reaches a3, b2, d2, e3, f4, g5 and h6.
+    val bishopView = knightView.copy(
+        piece = ReachPiece.BISHOP, square = "c1", found = listOf("b2", "d2", "e3"), caption = said.bishop,
     )
     when (demo) {
         "wrong" -> WatchQuiz(
@@ -353,17 +352,25 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
         "settings" -> WatchSettings(true)
         "start" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.finished_bonus, 95, 20)), knight, memoryEntry)))
         "paused" -> WatchStart(StartPage(listOf(colour.copy(note = stringResource(R.string.paused_at, 25), resumable = true), knight, memoryEntry)))
-        "knight" -> WatchKnight(knightView, byTaps = byTaps, firstStep = step)
-        "knight-speak" -> WatchKnight(knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL, listenLeft = 1f))
+        "knight" -> WatchReach(knightView, byTaps = byTaps, firstStep = step)
+        "knight-speak" -> WatchReach(knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL, timeLeft = 1f))
         "paused-quiz" -> WatchQuiz(quiz.copy(phase = Phase.SPEAKING), paused = WatchPaused(25))
-        "paused-knight" -> WatchKnight(
+        "paused-knight" -> WatchReach(
             knightView.copy(phase = Phase.SPEAKING, tone = Tone.NEUTRAL),
             paused = WatchPaused(45),
         )
-        "knight-wrong" -> WatchKnight(
+        "knight-wrong" -> WatchReach(
             knightView.copy(points = 42, mistakes = 2, wrong = listOf("b1"), phase = Phase.FEEDBACK, tone = Tone.BAD,
-                listenLeft = 1f, caption = said.knightWrong),
+                timeLeft = 1f, caption = said.knightWrong),
             byTaps = byTaps,
+        )
+        "bishop-ready" -> WatchStart(StartPage(listOf(bishopEntry, colour, knight, memoryEntry, movesEntry)))
+        "bishop" -> WatchReach(bishopView, byTaps = byTaps, firstStep = step)
+        "bishop-review" -> WatchReach(
+            bishopView.copy(
+                points = 135, found = listOf("b2", "d2", "e3", "f4", "g5", "h6"), rest = listOf("a3"),
+                phase = Phase.FEEDBACK, timeLeft = 0.6f, caption = said.bishopDone, looking = true,
+            ),
         )
         else -> {
             // The memory quiz while a round is shown, with 1..5 pieces: memory-3, memory-5.
@@ -378,4 +385,18 @@ private fun DemoScreen(demo: String, byTaps: Boolean = false, step: Int? = null)
             }
         }
     }
+}
+
+/** The knight or bishop quiz of [session]; [byTaps]: answered by taps, without a voice. */
+@Composable
+private fun ReachGame(game: Game, session: ReachSession, byTaps: Boolean, paused: (points: Int) -> WatchPaused?) {
+    val quiz by session.state.collectAsState()
+    val stage by session.stage.collectAsState()
+    val caption by session.caption.collectAsState()
+    WatchReach(
+        reachView(quiz, stage, caption),
+        ReachActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
+        paused(quiz.points),
+        byTaps = byTaps,
+    )
 }
