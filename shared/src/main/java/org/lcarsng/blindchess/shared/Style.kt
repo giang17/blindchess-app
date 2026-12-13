@@ -175,6 +175,7 @@ fun Pill(
     height: Dp = 44.dp,
     size: TextUnit = 20.sp,
     answers: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = LocalQuizColors.current
@@ -187,7 +188,7 @@ fun Pill(
             .clip(BoxShape)
             .background(if (filled) colors.accent else colors.card)
             .then(if (filled) Modifier else Modifier.border(1.5.dp, colors.accent, BoxShape))
-            .clickable(role = Role.Button, onClick = click)
+            .clickable(enabled = enabled, role = Role.Button, onClick = click)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -204,5 +205,6 @@ fun WidePill(
     height: Dp = 44.dp,
     size: TextUnit = 20.sp,
     answers: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
-) = Pill(text, modifier.fillMaxWidth(), filled, height, size, answers, onClick)
+) = Pill(text, modifier.fillMaxWidth(), filled, height, size, answers, enabled, onClick)

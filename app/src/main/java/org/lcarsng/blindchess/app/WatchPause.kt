@@ -61,3 +61,6 @@ internal fun PauseChoices(paused: WatchPaused, d: Dp, modifier: Modifier) {
         Pill(stringResource(R.string.to_selection).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 13.sp, onClick = paused.leave)
     }
 }
+
+/** Share of light left on buttons that take no taps, as on the phone. */
+internal const val DIMMED = 0.25f

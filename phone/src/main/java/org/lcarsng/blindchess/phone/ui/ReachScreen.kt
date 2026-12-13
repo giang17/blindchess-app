@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -56,7 +57,7 @@ fun ReachScreen(view: ReachView, actions: ReachActions = ReachActions(), paused:
             Counts(view.round, view.rounds, view.points, view.mistakes, view.maxMistakes)
             Heading(view)
             Spacer(Modifier.weight(1f))
-            Bottom(paused) { Buttons(actions) }
+            Bottom(paused) { Buttons(actions, active = !view.looking) }
         }
     },
 ) {
@@ -66,7 +67,7 @@ fun ReachScreen(view: ReachView, actions: ReachActions = ReachActions(), paused:
     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
         PausableBoard(view, actions, paused, Modifier.fillMaxWidth())
     }
-    Bottom(paused) { Buttons(actions) }
+    Bottom(paused) { Buttons(actions, active = !view.looking) }
 }
 
 /** The board; a large "resume" in its place while paused. */
@@ -75,11 +76,17 @@ private fun PausableBoard(view: ReachView, actions: ReachActions, paused: Paused
     if (paused != null) ResumeArea(paused, modifier.aspectRatio(1f)) else Board(view, actions.tap, modifier)
 }
 
+/**
+ * Repeat and skip; while the board of a done position stays ([active] false) they take no taps and
+ * are dimmed as in a paused game (user 13.12.2026: variant A of the matrix
+ * 2026-12-13_laeufer-nachschau-knoepfe-varianten.png in the documentation repository; rejected:
+ * B, hidden).
+ */
 @Composable
-private fun Buttons(actions: ReachActions) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WidePill(stringResource(R.string.repeat).uppercase(), Modifier.weight(1f), height = 60.dp, size = 26.sp, onClick = actions.repeat)
-        WidePill(stringResource(R.string.skip).uppercase(), Modifier.weight(1f), height = 60.dp, size = 26.sp, onClick = actions.skip)
+private fun Buttons(actions: ReachActions, active: Boolean = true) {
+    Row(Modifier.fillMaxWidth().alpha(if (active) 1f else DIMMED), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WidePill(stringResource(R.string.repeat).uppercase(), Modifier.weight(1f), height = 60.dp, size = 26.sp, enabled = active, onClick = actions.repeat)
+        WidePill(stringResource(R.string.skip).uppercase(), Modifier.weight(1f), height = 60.dp, size = 26.sp, enabled = active, onClick = actions.skip)
     }
 }
 

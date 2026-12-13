@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -107,13 +108,13 @@ private fun BoxWithConstraintsScope.FileRankPicker(
 
 /** Repeat and skip as signs (there is no room for the words), or "back" once a file is picked. */
 @Composable
-private fun CenterButtons(file: Int?, back: () -> Unit, repeat: () -> Unit, skip: () -> Unit) {
+private fun CenterButtons(file: Int?, back: () -> Unit, repeat: () -> Unit, skip: () -> Unit, active: Boolean = true) {
     if (file != null) {
         Pill(stringResource(R.string.back_short).uppercase(), height = 24.dp, size = 10.sp, onClick = back)
     } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Pill("↻", height = 24.dp, size = 12.sp, onClick = repeat)
-            Pill("»", height = 24.dp, size = 12.sp, onClick = skip)
+        Row(Modifier.alpha(if (active) 1f else DIMMED), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Pill("↻", height = 24.dp, size = 12.sp, enabled = active, onClick = repeat)
+            Pill("»", height = 24.dp, size = 12.sp, enabled = active, onClick = skip)
         }
     }
 }
@@ -150,7 +151,7 @@ internal fun BoxWithConstraintsScope.ReachTapInput(view: ReachView, actions: Rea
         } else {
             CaptionLine(view.caption, view.tone, 11.sp, Modifier.width(d * 0.44f), lines = 3)
         }
-        CenterButtons(file, back, actions.repeat, actions.skip)
+        CenterButtons(file, back, actions.repeat, actions.skip, active = !view.looking)
     }
 }
 

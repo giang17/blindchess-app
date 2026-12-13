@@ -212,10 +212,13 @@ fun WatchReach(
                     }
                 }
             },
+            // While the board of a done position stays, the buttons take no taps and are dimmed
+            // (user 13.12.2026: variant A of 2026-12-13_laeufer-nachschau-knoepfe-varianten.png).
             buttons = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.repeat)
-                    Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, onClick = actions.skip)
+                val active = !view.looking
+                Row(Modifier.alpha(if (active) 1f else DIMMED), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill(stringResource(R.string.repeat).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, enabled = active, onClick = actions.repeat)
+                    Pill(stringResource(R.string.skip_short).uppercase(), Modifier.width(d * 0.31f), height = 34.dp, size = 12.sp, enabled = active, onClick = actions.skip)
                 }
             },
         )
