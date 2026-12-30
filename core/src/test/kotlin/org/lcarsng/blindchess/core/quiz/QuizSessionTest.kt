@@ -3,6 +3,7 @@
 package org.lcarsng.blindchess.core.quiz
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -12,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.lcarsng.blindchess.core.HighscoreStore
 import org.lcarsng.blindchess.core.Pulse
 import org.lcarsng.blindchess.core.Square
 import org.lcarsng.blindchess.core.SquareColor
@@ -177,6 +179,55 @@ class QuizSessionTest {
         val third = s.quiz.squares[2]
         assertEquals("Falsch, $third ist ${word(third)}.", s.speaker.spoken[s.speaker.spoken.size - 2])
         assertTrue(s.speaker.spoken.last().startsWith("Spiel vorbei nach 3 Fehlern. -15 Punkte. Im Schnitt 2,0 Sekunden"))
+    }
+
+    @Test
+    fun cancelInTheLastFeedbackKeepsTheHighscore() = runTest {
+        val s = Setup(this, PositionQuiz.start(QuizRules(rounds = 1, squaresPerRound = 1), Random(1)))
+        s.listener.says(word(s.quiz.squares[0]))
+
+        // question 0-2 s, answer 2-5.5 s, last feedback 5.5-7.5 s
+        val job = launch { s.session.run() }
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertEquals(Stage.Feedback, s.session.stage.value)
+        job.cancel()
+        runCurrent()
+
+        assertTrue(s.session.state.value.isFinished)
+        assertEquals(s.session.state.value.score, s.highscores.stored)
+    }
+
+    /** The store of the apps suspends (DataStore): leaving while it writes must not stop it. */
+    @Test
+    fun cancelWhileTheHighscoreIsSavedStillSavesIt() = runTest {
+        val clock = virtualClock()
+        val quiz = PositionQuiz.start(QuizRules(rounds = 1, squaresPerRound = 1), Random(1))
+        val listener = FakeListener(clock).says(word(quiz.squares[0]))
+        val highscores = object : HighscoreStore {
+            var stored = 0
+            override suspend fun best(): Int {
+                delay(100)
+                return stored
+            }
+
+            override suspend fun save(score: Int) {
+                delay(100)
+                stored = score
+            }
+        }
+        val session = QuizSession(quiz, FakeSpeaker(), listener, clock, highscores)
+
+        // answered at 5.5 s, best read until 5.6 s, saved until 5.7 s
+        val job = launch { session.run() }
+        advanceTimeBy(5_550)
+        runCurrent()
+        assertEquals(0, highscores.stored)
+        job.cancel()
+        job.join()
+
+        assertTrue(job.isCancelled)
+        assertEquals(session.state.value.score, highscores.stored)
     }
 
     @Test

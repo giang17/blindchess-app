@@ -310,4 +310,22 @@ class MemorySessionTest {
             s.haptics.pulses,
         )
     }
+
+    @Test
+    fun cancelInTheLastFeedbackKeepsTheHighscore() = runTest {
+        val s = Setup(this, oneRound)
+        s.listener.says("e4").says("d8")
+
+        // shown 0-11 s, knight asked and answered 11-16.5, feedback until 18.5, queen until 24,
+        // last feedback 24-26
+        val job = launch { s.session.run() }
+        advanceTimeBy(25_000)
+        runCurrent()
+        assertEquals(Stage.Feedback, s.session.stage.value)
+        job.cancel()
+        runCurrent()
+
+        assertTrue(s.session.state.value.isFinished)
+        assertEquals(40, s.highscores.stored)
+    }
 }

@@ -77,8 +77,10 @@ class MemorySession(
         prompter.press(SquarePress.Tap(square))
     }
 
-    /** Plays until the game is over, then compares and saves the highscore. */
+    /** Plays until the game is over; the highscore is saved with the last answer, before its feedback. */
     suspend fun run(): MemoryResult {
+        // Set with the last answer; null after the loop only if the game was over before this run.
+        var settled: FinalScore? = null
         try {
             while (true) {
                 var quiz = mutableState.value
@@ -93,12 +95,11 @@ class MemorySession(
                 mutableState.value = next
                 next.lastVerdict?.outcome?.pulse?.let(haptics::pulse)
                 mutableStage.value = Stage.Feedback
+                if (next.isFinished) settled = highscores.settle(next.score, next::isNewHighscore)
                 captioned.speak(phrases.feedback(next))
             }
             val quiz = mutableState.value
-            val previousBest = highscores.best()
-            val newHighscore = quiz.isNewHighscore(previousBest)
-            if (newHighscore) highscores.save(quiz.score)
+            val (previousBest, newHighscore) = settled ?: highscores.settle(quiz.score, quiz::isNewHighscore)
             mutableStage.value = Stage.Closing
             haptics.pulse(Pulse.FINISHED)
             captioned.speak(phrases.finished(quiz, newHighscore))

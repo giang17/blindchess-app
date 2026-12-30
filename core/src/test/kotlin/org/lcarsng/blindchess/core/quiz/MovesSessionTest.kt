@@ -215,4 +215,21 @@ class MovesSessionTest {
             s.haptics.pulses,
         )
     }
+
+    @Test
+    fun cancelInTheLastReviewKeepsTheHighscore() = runTest {
+        val s = Setup(this, rounds(1))
+        s.listener.says("a3 b2 d2 e3")
+
+        // listening from 13 s, result 16.5; last feedback 16.5-18.5, review until 21.5
+        val job = launch { s.session.run() }
+        advanceTimeBy(20_000)
+        runCurrent()
+        assertTrue(s.session.stage.value is Stage.Review)
+        job.cancel()
+        runCurrent()
+
+        assertTrue(s.session.state.value.isFinished)
+        assertEquals(90, s.highscores.stored)
+    }
 }

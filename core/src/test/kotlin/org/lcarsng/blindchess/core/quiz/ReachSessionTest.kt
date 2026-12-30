@@ -387,6 +387,23 @@ class ReachSessionTest {
         )
     }
 
+    @Test
+    fun cancelInTheLastKnightFeedbackKeepsTheHighscore() = runTest {
+        val s = Setup(this, oneKnight)
+        s.listener.says("b3 c2")
+
+        // question 0-2 s, answer 2-5.5 s, last feedback 5.5-7.5 s
+        val job = launch { s.session.run() }
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertEquals(Stage.Feedback, s.session.stage.value)
+        job.cancel()
+        runCurrent()
+
+        assertTrue(s.session.state.value.isFinished)
+        assertEquals(60, s.highscores.stored)
+    }
+
     // --- Bishop ------------------------------------------------------------------------------
 
     /** One position: the bishop on a1 reaches b2 to h8. */
@@ -426,6 +443,23 @@ class ReachSessionTest {
             ),
             s.speaker.spoken,
         )
+    }
+
+    @Test
+    fun cancelInTheLastBishopReviewKeepsTheHighscore() = runTest {
+        val s = Setup(this, oneBishop)
+        s.listener.says("b2 c3 d4 e5 f6 g7")
+
+        // question 0-2 s, answer 2-5.5 s, last feedback 5.5-7.5 s, review 7.5-17.5 s
+        val job = launch { s.session.run() }
+        advanceTimeBy(16_000)
+        runCurrent()
+        assertTrue(s.session.stage.value is Stage.Review)
+        job.cancel()
+        runCurrent()
+
+        assertTrue(s.session.state.value.isFinished)
+        assertEquals(120, s.highscores.stored)
     }
 
     /** Plays [s] to the end and returns the stages it went through. */
