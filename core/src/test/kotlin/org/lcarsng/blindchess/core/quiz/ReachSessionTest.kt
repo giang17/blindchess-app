@@ -404,6 +404,37 @@ class ReachSessionTest {
         assertEquals(60, s.highscores.stored)
     }
 
+    @Test
+    fun aSecondTapOnAWrongSquareHasNoEffect() = runTest {
+        val s = Setup(this, oneKnight)
+        s.listener.says("b3 c2")
+
+        // the second tap comes 150 ms into the feedback to the first
+        val job = launch { s.session.run() }
+        advanceTimeBy(1_000)
+        s.session.tap(sq("d4"))
+        advanceTimeBy(150)
+        s.session.tap(sq("d4"))
+        runCurrent()
+        assertEquals(1, s.session.state.value.mistakes)
+        assertEquals(listOf(question, "Falsch: d4. Noch 2."), s.speaker.started)
+
+        // another wrong square still counts, and the feedback cut off by it is the only one
+        s.session.tap(sq("e5"))
+        runCurrent()
+        assertEquals(2, s.session.state.value.mistakes)
+        job.join()
+        assertEquals(2, s.session.state.value.foundTotal)
+    }
+
+    @Test
+    fun aWrongSquareSaidAgainStillCounts() = runTest {
+        val s = Setup(this, oneKnight)
+        s.listener.says("d4").says("d4").says("b3 c2")
+
+        assertEquals(2, s.session.run().quiz.mistakes)
+    }
+
     // --- Bishop ------------------------------------------------------------------------------
 
     /** One position: the bishop on a1 reaches b2 to h8. */

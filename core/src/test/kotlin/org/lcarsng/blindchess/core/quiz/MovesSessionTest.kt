@@ -232,4 +232,21 @@ class MovesSessionTest {
         assertTrue(s.session.state.value.isFinished)
         assertEquals(90, s.highscores.stored)
     }
+
+    @Test
+    fun aSecondTapOnAWrongSquareHasNoEffect() = runTest {
+        val s = Setup(this, rounds(1))
+        s.listener.says("a3 b2 d2 e3")
+
+        // question 11-13 s; the second tap comes 150 ms into the feedback to the first
+        val job = launch { s.session.run() }
+        advanceTimeBy(12_000)
+        s.session.tap(sq("h8"))
+        advanceTimeBy(150)
+        s.session.tap(sq("h8"))
+        runCurrent()
+        assertEquals(1, s.session.state.value.mistakes)
+        job.join()
+        assertEquals(4, s.session.state.value.foundTotal)
+    }
 }

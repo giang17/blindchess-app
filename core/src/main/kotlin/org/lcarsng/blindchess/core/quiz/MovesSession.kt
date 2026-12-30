@@ -75,8 +75,13 @@ class MovesSession(
         prompter.press(SquarePress.Button(command))
     }
 
-    /** A square was tapped on the board: an answer like a spoken square. */
+    /**
+     * A square was tapped on the board: an answer like a spoken square. A tap on a square that was
+     * already wrong in this question has no effect: a double tap by accident would cost two of the
+     * three mistakes. Said again, it counts again.
+     */
     fun tap(square: Square) {
+        if (square in mutableState.value.wrong) return
         prompter.press(SquarePress.Tap(square))
     }
 
