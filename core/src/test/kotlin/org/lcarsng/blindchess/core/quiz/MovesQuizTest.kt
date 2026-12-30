@@ -145,6 +145,8 @@ class MovesQuizTest {
         assertEquals(listOf(sq("a3"), sq("d2"), sq("e3")), verdict.missed)
         assertEquals(1, q.skipped)
         assertEquals(1, q.roundIndex)
+        assertEquals(2, q.round)
+        assertEquals(1, q.verdictRound)
         assertEquals(2, q.pieces)
     }
 
@@ -194,5 +196,14 @@ class MovesQuizTest {
         assertEquals(30, q.timeBonus)
         assertEquals(21 * 15 + 30, q.score)
         assertTrue(q.isNewHighscore(0))
+    }
+
+    @Test
+    fun theVerdictOfTheLastRoundBelongsToIt() {
+        var q = MovesQuiz.withLayouts(List(2) { movesRound }, MovesRules(rounds = 2))
+        repeat(2) { q = q.afterShowing().evaluate(SquaresReply.Skip) }
+        assertTrue(q.isFinished)
+        assertEquals(2, q.round)
+        assertEquals(2, q.verdictRound)
     }
 }

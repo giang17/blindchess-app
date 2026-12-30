@@ -116,7 +116,7 @@ fun reachView(quiz: ReachQuiz, stage: Stage, caption: String? = null): ReachView
     return ReachView(
         piece = quiz.piece,
         square = square?.toString() ?: "–",
-        round = quiz.round,
+        round = if (showVerdict) quiz.verdictRound else quiz.round,
         rounds = quiz.rules.rounds,
         points = quiz.points,
         mistakes = quiz.mistakes,

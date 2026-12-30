@@ -109,6 +109,7 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, caption: String? = null): MemoryV
     var pieces = emptyList<PlacedPiece>()
     var latest: PlacedPiece? = null
     var asked: Piece? = quiz.currentQuestion?.piece
+    var round = quiz.round
     var answer: Square? = null
     var wrong: Square? = null
     var tone = Tone.NEUTRAL
@@ -130,6 +131,7 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, caption: String? = null): MemoryV
         Stage.Feedback, Stage.Closing -> if (verdict != null) {
             phase = if (stage == Stage.Closing) Phase.FINISHED else Phase.FEEDBACK
             asked = verdict.asked.piece
+            round = quiz.verdictRound
             if (verdict.outcome.isFinal) {
                 pieces = listOf(verdict.asked)
                 answer = verdict.asked.square
@@ -146,7 +148,7 @@ fun memoryView(quiz: MemoryQuiz, stage: Stage, caption: String? = null): MemoryV
         else -> Unit
     }
     return MemoryView(
-        round = quiz.round,
+        round = round,
         rounds = quiz.rules.rounds,
         points = quiz.points,
         mistakes = quiz.mistakes,

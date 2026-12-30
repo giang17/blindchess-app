@@ -120,7 +120,7 @@ fun movesView(quiz: MovesQuiz, stage: Stage, caption: String? = null): MovesView
         else -> Unit
     }
     return MovesView(
-        round = quiz.round,
+        round = if (showVerdict) quiz.verdictRound else quiz.round,
         rounds = quiz.rules.rounds,
         points = quiz.points,
         mistakes = quiz.mistakes,

@@ -199,6 +199,12 @@ data class MemoryQuiz private constructor(
     /** Current round, 1-based (the last round once all are played). */
     val round: Int get() = minOf(roundIndex, layouts.size - 1) + 1
 
+    /**
+     * The round of [lastVerdict], 1-based: while its feedback and board are on screen this is the
+     * round to show, since [round] is already the next one once a verdict ended its round.
+     */
+    val verdictRound: Int get() = if (lastVerdict?.roundDone == true) roundIndex else round
+
     private val layout: MemoryLayout get() = layouts[minOf(roundIndex, layouts.size - 1)]
 
     /** The pieces of the current round, in the order they are shown. */

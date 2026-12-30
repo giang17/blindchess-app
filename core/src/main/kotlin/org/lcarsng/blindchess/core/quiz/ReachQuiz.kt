@@ -155,6 +155,12 @@ data class ReachQuiz private constructor(
     /** Current round, 1-based (the last round once the game is over). */
     val round: Int get() = minOf(position, squares.size - 1) / rules.squaresPerRound + 1
 
+    /**
+     * The round of [lastVerdict], 1-based: while its feedback and board are on screen this is the
+     * round to show, since [round] is already the next one once a verdict ended its round.
+     */
+    val verdictRound: Int get() = if (lastVerdict?.positionDone == true) (position - 1) / rules.squaresPerRound + 1 else round
+
     /** Number of the current position within its round, 1-based. */
     val positionInRound: Int get() = minOf(position, squares.size - 1) % rules.squaresPerRound + 1
 

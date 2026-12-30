@@ -207,8 +207,10 @@ class ReachQuizTest {
         q = q.solve()
         assertTrue(q.roundJustCompleted)
         assertEquals(2, q.round)
+        assertEquals(1, q.verdictRound) // the board of the third position still belongs to round 1
         q = q.say("a2") // the next answer does not finish a round
         assertFalse(q.roundJustCompleted)
+        assertEquals(2, q.verdictRound)
     }
 
     @Test

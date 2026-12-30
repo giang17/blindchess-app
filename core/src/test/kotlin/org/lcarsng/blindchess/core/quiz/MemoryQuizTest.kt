@@ -150,6 +150,7 @@ class MemoryQuizTest {
         assertTrue(q.roundJustCompleted)
         assertTrue(q.lastVerdict!!.roundDone)
         assertEquals(2, q.round)
+        assertEquals(1, q.verdictRound)
         assertEquals(3, q.pieces)
         assertFalse(q.shown)
         assertNull(q.currentQuestion)
