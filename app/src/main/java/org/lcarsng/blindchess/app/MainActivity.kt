@@ -117,8 +117,8 @@ class MainActivity : ComponentActivity() {
 
     private val askForMicrophone =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (!granted) game.problem.value = getString(R.string.microphone_needed)
-            game.play(waitingToPlay, settings.languageFor(), listen = granted)
+            val problem = if (granted) null else getString(R.string.microphone_needed)
+            game.play(waitingToPlay, settings.languageFor(), listen = granted, problem = problem)
         }
 
     /**
@@ -196,6 +196,7 @@ class MainActivity : ComponentActivity() {
         val active by game.active.collectAsState()
         val playing by game.playing.collectAsState()
         val chosen by game.settings.settings.collectAsState(Settings())
+        val byVoice by game.byVoice.collectAsState()
 
         // A sleeping watch stalls speaking and listening (measured 01.12.2026): stay awake
         // during a game.
@@ -246,8 +247,8 @@ class MainActivity : ComponentActivity() {
                     paused(quiz.points),
                 )
             }
-            (active ?: pausedKind) == QuizKind.KNIGHT && knight != null -> ReachGame(game, knight, !chosen.listen) { paused(it) }
-            (active ?: pausedKind) == QuizKind.BISHOP && bishop != null -> ReachGame(game, bishop, !chosen.listen) { paused(it) }
+            (active ?: pausedKind) == QuizKind.KNIGHT && knight != null -> ReachGame(game, knight, !byVoice) { paused(it) }
+            (active ?: pausedKind) == QuizKind.BISHOP && bishop != null -> ReachGame(game, bishop, !byVoice) { paused(it) }
             (active ?: pausedKind) == QuizKind.MEMORY && memory != null -> {
                 val quiz by memory.state.collectAsState()
                 val stage by memory.stage.collectAsState()
@@ -256,7 +257,7 @@ class MainActivity : ComponentActivity() {
                     memoryView(quiz, stage, caption),
                     MemoryActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
                     paused(quiz.points),
-                    byTaps = !chosen.listen,
+                    byTaps = !byVoice,
                 )
             }
             (active ?: pausedKind) == QuizKind.MOVES && moves != null -> {
@@ -267,7 +268,7 @@ class MainActivity : ComponentActivity() {
                     movesView(quiz, stage, caption),
                     MovesActions(tap = game::tap, repeat = { game.press(Command.REPEAT) }, skip = { game.press(Command.SKIP) }, pause = game::pause),
                     paused(quiz.points),
-                    byTaps = !chosen.listen,
+                    byTaps = !byVoice,
                 )
             }
             settingsOpen -> WatchSettings(chosen.listen) { lifecycleScope.launch { game.settings.setListen(it) } }

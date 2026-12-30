@@ -82,8 +82,8 @@ class MainActivity : ComponentActivity() {
 
     private val askForMicrophone =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (!granted) game.problem.value = getString(R.string.microphone_needed)
-            game.play(waitingToPlay, settings.languageFor(), listen = granted)
+            val problem = if (granted) null else getString(R.string.microphone_needed)
+            game.play(waitingToPlay, settings.languageFor(), listen = granted, problem = problem)
         }
 
     /** The quiz to start once the microphone is allowed. */

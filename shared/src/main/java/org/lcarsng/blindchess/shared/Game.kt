@@ -170,6 +170,7 @@ class Game(
 
     private val mutableActive = MutableStateFlow<QuizKind?>(null)
     private val mutablePlaying = MutableStateFlow(false)
+    private val mutableByVoice = MutableStateFlow(true)
 
     /** The quiz that is speaking or listening; null while none is. */
     val active: StateFlow<QuizKind?> = mutableActive.asStateFlow()
@@ -177,8 +178,10 @@ class Game(
     /** True while a quiz is speaking or listening. */
     val playing: StateFlow<Boolean> = mutablePlaying.asStateFlow()
 
-    /** Why speech does not work, to show to the player. */
-    val problem = MutableStateFlow<String?>(null)
+    private val mutableProblem = MutableStateFlow<String?>(null)
+
+    /** Why speech does not work, to show to the player; until the next [play]. */
+    val problem: StateFlow<String?> = mutableProblem.asStateFlow()
 
     private fun speaker(language: Language) =
         speakers.getOrPut(language) { TtsSpeaker(context, language, trace = trace) }
@@ -186,24 +189,25 @@ class Game(
     /**
      * A game by voice, or by buttons only: then no voice and no microphone, each text stays on
      * screen for as long as reading it takes, the time to answer runs as by voice, and music goes on
- * (user 03.12.2026, phone and watch).
-     * Set by each [play], so a paused game goes on in the mode chosen since.
+     * (user 03.12.2026, phone and watch).
+     * Set by each [play], so a paused game goes on in the mode chosen since. The screens go by
+     * this, not by the setting: without the microphone a game runs by buttons whatever is set.
      */
-    private var byVoice = true
+    val byVoice: StateFlow<Boolean> = mutableByVoice.asStateFlow()
     private val silent = SilentSpeaker()
 
     /** What a session speaks with: the voice of [language], or [silent]. */
     private fun sessionSpeaker(language: Language) = object : Speaker {
-        override suspend fun speak(text: String) = if (byVoice) speaker(language).speak(text) else silent.speak(text)
+        override suspend fun speak(text: String) = if (byVoice.value) speaker(language).speak(text) else silent.speak(text)
     }
 
     /** What a session listens with: the recognizers, or nothing until the time is up ([TimedNoListener]). */
     private val sessionListener = object : Listener {
         override suspend fun listen(vocabulary: Vocabulary, timeout: Duration): Heard =
-            (if (byVoice) listener else TimedNoListener).listen(vocabulary, timeout)
+            (if (byVoice.value) listener else TimedNoListener).listen(vocabulary, timeout)
 
         override suspend fun prepare(language: Language) {
-            if (byVoice) listener.prepare(language)
+            if (byVoice.value) listener.prepare(language)
         }
     }
 
@@ -232,16 +236,17 @@ class Game(
 
     /**
      * Starts a new game of [kind], or resumes the one that was paused. [listen] false: buttons
-     * (and taps) only, without a voice, the texts only on screen. Nothing happens while a quiz is playing.
+     * (and taps) only, without a voice, the texts only on screen. [problem] says why, if that is
+     * not what the player chose. Nothing happens while a quiz is playing.
      */
-    fun play(kind: QuizKind, language: Language, listen: Boolean) {
+    fun play(kind: QuizKind, language: Language, listen: Boolean, problem: String? = null) {
         if (job != null) return
+        mutableProblem.value = problem
         start(slot(kind), language, listen)
     }
 
     private fun <S : Any, R : Any> start(slot: QuizSlot<S, R>, language: Language, listen: Boolean) {
-        problem.value = null
-        byVoice = listen
+        mutableByVoice.value = listen
         val current = slot.session.value?.takeUnless(slot.isFinished)
             ?: slot.create(sessionSpeaker(language), sessionListener, highscores.of(slot.kind), language).also {
                 slot.mutableSession.value = it
@@ -263,7 +268,7 @@ class Game(
                     slot.run(current)
                 }
             } catch (e: VoiceException) {
-                problem.value = e.message
+                mutableProblem.value = e.message
             } finally {
                 job = null
                 mutableActive.value = null
