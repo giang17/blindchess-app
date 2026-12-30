@@ -30,6 +30,7 @@ import org.lcarsng.blindchess.core.speech.Command
 import org.lcarsng.blindchess.core.speech.Language
 import org.lcarsng.blindchess.core.speech.Listener
 import org.lcarsng.blindchess.core.speech.ListenerByLanguage
+import org.lcarsng.blindchess.core.speech.RenewingSpeaker
 import org.lcarsng.blindchess.core.speech.TimedNoListener
 import org.lcarsng.blindchess.core.speech.Speaker
 import org.lcarsng.blindchess.core.speech.Heard
@@ -106,7 +107,7 @@ class Game(
     /** The quiz played last; the tile and the start page offer it first. */
     val lastQuiz = LastQuizStore(context)
 
-    private val speakers = mutableMapOf<Language, TtsSpeaker>()
+    private val speakers = mutableMapOf<Language, Speaker>()
     private val listener = ListenerByLanguage(AndroidListener(context, ElapsedRealtimeClock, trace = trace), recognizers(trace))
     private val focus = AudioFocus(context, trace = trace)
 
@@ -184,7 +185,7 @@ class Game(
     val problem: StateFlow<String?> = mutableProblem.asStateFlow()
 
     private fun speaker(language: Language) =
-        speakers.getOrPut(language) { TtsSpeaker(context, language, trace = trace) }
+        speakers.getOrPut(language) { RenewingSpeaker { TtsSpeaker(context, language, trace = trace) } }
 
     /**
      * A game by voice, or by buttons only: then no voice and no microphone, each text stays on
@@ -227,7 +228,7 @@ class Game(
         }
         scope.launch {
             try {
-                speaker(language).warmUp()
+                speaker(language).prepare()
             } catch (e: VoiceException) {
                 // A question that starts meanwhile cuts the warm-up off; real trouble shows in play().
             }

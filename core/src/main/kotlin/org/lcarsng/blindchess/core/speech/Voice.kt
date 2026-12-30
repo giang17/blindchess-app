@@ -13,6 +13,12 @@ interface Speaker {
      * coroutine stops the output.
      */
     suspend fun speak(text: String)
+
+    /**
+     * Gets ready to speak (e.g. loads the voice), so the first text is not late. Optional:
+     * [speak] must work without it.
+     */
+    suspend fun prepare() {}
 }
 
 /** One hypothesis of the recognizer. [confidence] is informational; the parser ignores it. */

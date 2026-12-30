@@ -8,6 +8,9 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import org.lcarsng.blindchess.core.speech.Language
@@ -23,6 +26,11 @@ import kotlin.coroutines.resumeWithException
  *
  * [speak] suspends until the engine reports the end of the utterance (`onDone`), so the caller
  * knows the text has been spoken without tracking any state. Cancelling stops the output.
+ *
+ * An engine whose process dies reports nothing at all (measured 30.12.2026: the question hung for
+ * as long as the game was left alone), and the TextToSpeech object refuses every text after it.
+ * So while a text is due the engine is asked whether it is still speaking ([failWhenIdle]); a
+ * speaker that failed is of no more use ([org.lcarsng.blindchess.core.speech.RenewingSpeaker]).
  *
  * @param volume 0..1, relative to the media volume of the device
  * @param speechRate 1.0 is the normal rate of the voice; null follows the rate the user has set
@@ -86,7 +94,9 @@ class TtsSpeaker(
     }
 
     private fun failed(utteranceId: String, why: String) {
-        waiting.remove(utteranceId)?.resumeWithException(VoiceException("speech output failed: $why"))
+        val caller = waiting.remove(utteranceId) ?: return
+        if (trace) trace("tts_failed", JSONObject().put("id", utteranceId).put("at", SystemClock.elapsedRealtime()).put("why", why))
+        caller.resumeWithException(VoiceException("speech output failed: $why"))
     }
 
     @Volatile
@@ -99,7 +109,7 @@ class TtsSpeaker(
      * Only once, and queued behind what is being spoken: a warm-up that flushed the queue cut off
      * a question that had already started ("speech output failed: stopped", watch 02.12.2026).
      */
-    suspend fun warmUp() {
+    override suspend fun prepare() {
         if (warm) return
         utter("a", 0f, TextToSpeech.QUEUE_ADD)
         warm = true
@@ -107,10 +117,11 @@ class TtsSpeaker(
 
     override suspend fun speak(text: String) = utter(text, volume, TextToSpeech.QUEUE_FLUSH)
 
-    private suspend fun utter(text: String, volume: Float, queue: Int) {
+    private suspend fun utter(text: String, volume: Float, queue: Int) = coroutineScope {
         val tts = ready.await()
         val id = "u${ids.incrementAndGet()}"
         if (trace) trace("tts_speak", JSONObject().put("id", id).put("at", SystemClock.elapsedRealtime()).put("text", text))
+        val guard = launch { failWhenIdle(tts, id) }
         suspendCancellableCoroutine { caller ->
             waiting[id] = caller
             caller.invokeOnCancellation { if (waiting.remove(id) != null) tts.stop() }
@@ -119,9 +130,27 @@ class TtsSpeaker(
                 failed(id, "engine refused")
             }
         }
+        guard.cancel()
+    }
+
+    /**
+     * Fails the text [id] once the engine has been idle for [IDLE_CHECKS] checks in a row without
+     * reporting its end. A living engine is busy from taking the text to its end, also while it
+     * loads the voice; a dead one is never busy.
+     */
+    private suspend fun failWhenIdle(tts: TextToSpeech, id: String) {
+        var idle = 0
+        while (idle < IDLE_CHECKS) {
+            delay(IDLE_CHECK_MILLIS)
+            idle = if (tts.isSpeaking) 0 else idle + 1
+        }
+        failed(id, "engine gone")
     }
 
     private companion object {
+        const val IDLE_CHECK_MILLIS = 1000L
+        const val IDLE_CHECKS = 3
+
         /**
          * Factor on the system rate per language, so the languages sound equally fast. Measured
          * 01.12.2026 on a watch: at the same rate the English voice needs 26 to 31 % less time

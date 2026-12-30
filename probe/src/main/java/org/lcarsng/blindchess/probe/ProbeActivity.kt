@@ -443,7 +443,7 @@ class ProbeActivity : Activity() {
                     }
                     if (warmup) {
                         val t0 = now()
-                        speaker.warmUp()
+                        speaker.prepare()
                         emit("session_warmup", JSONObject().put("ms", now() - t0))
                     }
                     session.run()
@@ -483,7 +483,7 @@ class ProbeActivity : Activity() {
                 rates.forEachIndexed { round, rate ->
                     speaker?.close()
                     val speaker = TtsSpeaker(this@ProbeActivity, language, speechRate = rate, trace = true).also { speaker = it }
-                    speaker.warmUp()
+                    speaker.prepare()
                     if (rates.size > 1) {
                         speaker.speak("Tempo ${round + 1}.")
                         delay(gap)

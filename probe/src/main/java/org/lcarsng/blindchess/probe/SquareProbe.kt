@@ -63,7 +63,7 @@ internal class SquareProbe(
         scope.launch {
             try {
                 vosk?.load(Language.GERMAN)
-                speaker.warmUp()
+                speaker.prepare()
                 for (target in targets) {
                     speaker.speak("Sag $target.")
                     val asked = ElapsedRealtimeClock.nowMillis()
