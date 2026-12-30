@@ -28,10 +28,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.lcarsng.blindchess.app.tile.QuizTile
 import org.lcarsng.blindchess.core.Piece
@@ -155,8 +157,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent { Themed { App() } }
-        // From the tile: start (or resume) its quiz at once.
-        if (savedInstanceState == null) QuizKind.of(intent.getStringExtra(EXTRA_QUIZ))?.let(::play)
+        // From the tile: start (or resume) its quiz at once, but only once the stored settings are
+        // read: before that "buttons only" was ignored, and the watch spoke and listened. Not in
+        // the background either, if the app is left while they are read.
+        if (savedInstanceState == null) QuizKind.of(intent.getStringExtra(EXTRA_QUIZ))?.let { kind ->
+            lifecycleScope.launch {
+                settings = game.settings.settings.first()
+                withStarted { play(kind) }
+            }
+        }
     }
 
     override fun onStop() {
