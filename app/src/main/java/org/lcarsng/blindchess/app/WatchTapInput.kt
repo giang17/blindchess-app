@@ -122,7 +122,8 @@ private fun CenterButtons(file: Int?, back: () -> Unit, repeat: () -> Unit, skip
 /** The memory quiz asking by taps: the piece asked in the middle, "♛ d?" while picking, "♛ d8" in the feedback. */
 @Composable
 internal fun BoxWithConstraintsScope.MemoryTapInput(view: MemoryView, actions: MemoryActions, d: Dp, firstStep: Int? = null) =
-    FileRankPicker(d, Triple(view.asked, view.round, view.phase), actions.tap, firstStep) { file, back ->
+    // Not the phase: a file picked while the question is spoken stays when listening begins.
+    FileRankPicker(d, Pair(view.asked, view.round), actions.tap, firstStep) { file, back ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             view.asked?.let { PieceGlyph(it, 22.sp) }
             Label(view.answer?.toString() ?: file?.let { "${'a' + it}?" } ?: "?", 28.sp, weight = FontWeight.SemiBold)
