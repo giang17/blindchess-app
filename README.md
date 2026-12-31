@@ -1,5 +1,3 @@
-# Blind Chess
-
 ![Blind Chess — the board in your head, by voice on watch and phone. “This game is a touchstone of the mind.” — Goethe, Götz von Berlichingen](docs/screenshots/banner.png)
 
 <p>
